@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig, loadDatabaseConfig } from '../src/config/env.js';
 import { loadEnvFiles } from '../src/config/loadEnvFiles.js';
+import { connectionOptions } from '../src/database/connection.js';
 
 const valid = {
   NODE_ENV: 'development',
@@ -18,6 +19,32 @@ function messageOf(env: NodeJS.ProcessEnv): string {
   }
   throw new Error('expected loadConfig to throw');
 }
+
+describe('database TLS certificate (DATABASE_SSL_CA, e.g. Supabase)', () => {
+  const pem = '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUTEST\n-----END CERTIFICATE-----';
+  const remote = 'postgresql://postgres.ref:pw@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require';
+
+  it('is optional; without it the URL alone decides (Neon, local)', () => {
+    const config = loadDatabaseConfig({ NODE_ENV: 'production', DATABASE_URL: remote });
+    expect(config.databaseSslCa).toBeUndefined();
+    expect(connectionOptions(config)).toEqual({ connectionString: remote });
+  });
+
+  it('accepts a PEM with real or escaped newlines and verifies against it, dropping sslmode from the URL', () => {
+    for (const value of [pem, pem.replace(/\n/g, '\\n')]) {
+      const config = loadDatabaseConfig({ NODE_ENV: 'production', DATABASE_URL: remote, DATABASE_SSL_CA: value });
+      expect(config.databaseSslCa).toBe(pem);
+      const options = connectionOptions(config);
+      expect(options.ssl).toEqual({ ca: pem, rejectUnauthorized: true });
+      expect(options.connectionString).not.toContain('sslmode');
+      expect(new URL(options.connectionString!).hostname).toBe('aws-0-ap-south-1.pooler.supabase.com');
+    }
+  });
+
+  it('rejects anything that is not a PEM certificate', () => {
+    expect(() => loadDatabaseConfig({ NODE_ENV: 'production', DATABASE_URL: remote, DATABASE_SSL_CA: 'not a certificate' })).toThrow(/DATABASE_SSL_CA must be a PEM certificate/);
+  });
+});
 
 describe('environment validation', () => {
   it('staging behind HTTPS: Secure + SameSite=None allowed outside production; bind address; production stays Secure', () => {

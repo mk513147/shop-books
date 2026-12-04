@@ -20,6 +20,11 @@ export interface DatabaseConfig {
   nodeEnv: NodeEnv;
   databaseUrl: string;
   databasePoolMax: number;
+  /**
+   * PEM root certificate of the database server's TLS certificate authority (e.g. Supabase's root CA).
+   * When set, connections are encrypted and fully verified against this CA (see createPool).
+   */
+  databaseSslCa?: string | undefined;
 }
 
 export interface AppConfig extends DatabaseConfig {
@@ -96,6 +101,14 @@ const databaseShape = {
       error: 'DATABASE_URL must be a postgres:// or postgresql:// URL that names a database',
     }),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  // Hosting dashboards often store multi-line values with literal "\n"; both forms are accepted.
+  DATABASE_SSL_CA: z
+    .string()
+    .transform((value) => value.replace(/\\n/g, '\n').trim())
+    .refine((value) => /^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----$/.test(value), {
+      error: 'DATABASE_SSL_CA must be a PEM certificate (-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----)',
+    })
+    .optional(),
 };
 
 const appSchema = z.object({
@@ -199,6 +212,7 @@ export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env): Databa
     nodeEnv: result.data.NODE_ENV,
     databaseUrl: result.data.DATABASE_URL,
     databasePoolMax: result.data.DATABASE_POOL_MAX,
+    databaseSslCa: result.data.DATABASE_SSL_CA,
   };
 }
 
@@ -294,6 +308,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     nodeEnv: data.NODE_ENV,
     databaseUrl: data.DATABASE_URL,
     databasePoolMax: data.DATABASE_POOL_MAX,
+    databaseSslCa: data.DATABASE_SSL_CA,
     port: data.PORT,
     host: data.HOST,
     frontendOrigins,

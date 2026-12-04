@@ -25,10 +25,23 @@ export function configureTypeParsers(): void {
   parsersConfigured = true;
 }
 
+/**
+ * Connection string + TLS settings. Without DATABASE_SSL_CA the URL alone decides (unchanged behaviour:
+ * local development, Neon). With it, the connection is verified against that CA (e.g. Supabase, whose
+ * certificates are signed by its own root CA, which `sslmode=require` in node-postgres would reject).
+ * node-postgres lets an `sslmode` in the URL replace the `ssl` object, so `sslmode` is removed first.
+ */
+export function connectionOptions(config: DatabaseConfig): Pick<pg.PoolConfig, 'connectionString' | 'ssl'> {
+  if (!config.databaseSslCa) return { connectionString: config.databaseUrl };
+  const url = new URL(config.databaseUrl);
+  url.searchParams.delete('sslmode');
+  return { connectionString: url.toString(), ssl: { ca: config.databaseSslCa, rejectUnauthorized: true } };
+}
+
 export function createPool(config: DatabaseConfig, logger?: Logger): pg.Pool {
   configureTypeParsers();
   const pool = new pg.Pool({
-    connectionString: config.databaseUrl,
+    ...connectionOptions(config),
     max: config.databasePoolMax,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
