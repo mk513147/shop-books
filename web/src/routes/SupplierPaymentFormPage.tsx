@@ -13,7 +13,7 @@ import { Card } from '@/components/ui/card';
 import { errorProps, Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/select';
-import { AllocationEditor, draftProblems, draftToAllocations, type AllocationDraft } from '@/features/supplierPayments/AllocationEditor';
+import { AllocationEditor, draftProblems, draftToAllocations, oldestFirstDraft, type AllocationDraft } from '@/features/supplierPayments/AllocationEditor';
 import { useCreatePayment, useOpenBills, useSupplierBalance } from '@/features/supplierPayments/payments-api';
 import { SupplierPicker } from '@/features/suppliers/SupplierPicker';
 import { useSupplier } from '@/features/suppliers/suppliers-api';
@@ -55,6 +55,9 @@ export function NewSupplierPaymentPage() {
   const preset = useSupplier(presetId);
   const [supplier, setSupplier] = useState<SupplierRef | null>(null);
   const [draft, setDraft] = useState<AllocationDraft>({});
+  // The amount is typed once: until the user changes a bill amount, the bills are filled from it,
+  // oldest first. A hand-edited allocation is kept as typed.
+  const [autoAlloc, setAutoAlloc] = useState(true);
   const [serverAllocErrors, setServerAllocErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(false);
@@ -90,11 +93,13 @@ export function NewSupplierPaymentPage() {
   const nothingOwedMessage = supplier ? `${supplier.name} has no outstanding bills. Choose a supplier you still owe.` : '';
   const amount = watch('amount').trim();
   const available = MONEY_INPUT.test(amount) ? amount : null;
+  const allocationDraft = autoAlloc ? oldestFirstDraft(bills.data ?? [], available) : draft;
 
   function chooseSupplier(next: SupplierRef | null) {
     setSupplier(next);
     setValue('supplierId', next?.id ?? '', { shouldValidate: Boolean(next) });
     setDraft({});
+    setAutoAlloc(true);
     setServerAllocErrors({});
   }
 
@@ -119,7 +124,7 @@ export function NewSupplierPaymentPage() {
             return;
           }
           const billList = bills.data ?? [];
-          const problems = draftProblems(billList, draft, available);
+          const problems = draftProblems(billList, allocationDraft, available);
           if (Object.keys(problems).length > 0) {
             setFormError('Check the bill amounts below.');
             return;
@@ -127,7 +132,7 @@ export function NewSupplierPaymentPage() {
           inFlight.current = true;
           setFormError(null);
           setServerAllocErrors({});
-          const allocations = draftToAllocations(billList, draft);
+          const allocations = draftToAllocations(billList, allocationDraft);
           try {
             const payment = await create.mutateAsync({
               idempotencyKey,
@@ -222,8 +227,8 @@ export function NewSupplierPaymentPage() {
         </div>
 
         <Section
-          title="Which bills does it pay? (optional)"
-          description="Allocated amounts reduce what is payable on those bills. Anything not allocated stays visible as an unallocated payment and can be allocated later."
+          title="Which bills does it pay?"
+          description="Filled in for you from the amount paid, oldest bills first. Anything left over stays visible as an unallocated payment and can be allocated later."
         >
           {!supplier && <p className="text-sm text-muted-foreground">Choose a supplier first.</p>}
           {supplier && bills.isPending && <LoadingState label="Loading unpaid bills…" />}
@@ -232,9 +237,15 @@ export function NewSupplierPaymentPage() {
             <AllocationEditor
               bills={bills.data}
               available={available}
-              draft={draft}
+              draft={allocationDraft}
               onChange={(next) => {
                 setDraft(next);
+                setAutoAlloc(false);
+                setServerAllocErrors({});
+              }}
+              auto={autoAlloc}
+              onAuto={() => {
+                setAutoAlloc(true);
                 setServerAllocErrors({});
               }}
               serverErrors={serverAllocErrors}

@@ -15,6 +15,20 @@ export function draftToAllocations(bills: OpenBill[], draft: AllocationDraft): A
     .filter((a) => MONEY_INPUT.test(a.amount) && toPaise(a.amount) > 0n);
 }
 
+/** Spreads `available` over the bills oldest first (bills arrive oldest first); the rest stays unallocated. */
+export function oldestFirstDraft(bills: OpenBill[], available: string | null): AllocationDraft {
+  if (available === null) return {};
+  let remaining = toPaise(available);
+  const next: AllocationDraft = {};
+  for (const bill of bills) {
+    if (remaining <= 0n) break;
+    const take = toPaise(bill.payable) < remaining ? toPaise(bill.payable) : remaining;
+    next[bill.id] = fromPaise(take);
+    remaining -= take;
+  }
+  return next;
+}
+
 /** Client-side problems (the server re-checks everything under locks). */
 export function draftProblems(bills: OpenBill[], draft: AllocationDraft, available: string | null): Record<string, string> {
   const problems: Record<string, string> = {};
@@ -31,8 +45,9 @@ export function draftProblems(bills: OpenBill[], draft: AllocationDraft, availab
 }
 
 /**
- * Choose how much of a payment settles which bills. Nothing is allocated automatically: amounts are
- * typed per bill, or filled by the explicit "Fill oldest first" / "Full" buttons.
+ * Choose how much of a payment settles which bills. Amounts are typed per bill or filled by the
+ * "Fill oldest first" / "Full" buttons. With `auto` / `onAuto` (the record-payment form) the parent
+ * keeps the bills filled oldest first from the payment amount until the user changes an amount.
  */
 export function AllocationEditor({
   bills,
@@ -41,6 +56,8 @@ export function AllocationEditor({
   onChange,
   serverErrors = {},
   disabled = false,
+  auto,
+  onAuto,
 }: {
   bills: OpenBill[];
   /** Amount that may be allocated (payment amount or its unallocated part); null while unknown. */
@@ -49,22 +66,18 @@ export function AllocationEditor({
   onChange: (next: AllocationDraft) => void;
   serverErrors?: Record<string, string>;
   disabled?: boolean;
+  /** True while the parent fills the bills automatically from the payment amount. */
+  auto?: boolean;
+  /** Switch automatic filling (back) on. Without it, "Fill oldest bills first" fills once. */
+  onAuto?: () => void;
 }) {
   const problems = draftProblems(bills, draft, available);
   const total = draftToAllocations(bills, draft).reduce((s, a) => s + toPaise(a.amount), 0n);
   const left = available !== null ? toPaise(available) - total : null;
 
   function fillOldestFirst() {
-    if (available === null) return;
-    let remaining = toPaise(available);
-    const next: AllocationDraft = {};
-    for (const bill of bills) {
-      if (remaining <= 0n) break;
-      const take = toPaise(bill.payable) < remaining ? toPaise(bill.payable) : remaining;
-      next[bill.id] = fromPaise(take);
-      remaining -= take;
-    }
-    onChange(next);
+    if (onAuto) onAuto();
+    else if (available !== null) onChange(oldestFirstDraft(bills, available));
   }
 
   function fillOne(bill: OpenBill) {
@@ -80,14 +93,23 @@ export function AllocationEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="soft" disabled={disabled || available === null} onClick={fillOldestFirst}>
-          Fill oldest bills first
-        </Button>
-        <Button size="sm" variant="ghost" disabled={disabled || total === 0n} onClick={() => onChange({})}>
-          Clear
-        </Button>
-      </div>
+      {auto ? (
+        <p className="callout callout-info flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{available === null ? 'Enter the amount paid above: the bills below fill themselves, oldest first.' : 'Filled from the amount paid, oldest bills first. Change an amount only if this payment is for other bills.'}</span>
+          <Button size="sm" variant="ghost" disabled={disabled || total === 0n} onClick={() => onChange({})}>
+            Clear
+          </Button>
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="soft" disabled={disabled || available === null} onClick={fillOldestFirst}>
+            {onAuto ? 'Fill automatically again (oldest first)' : 'Fill oldest bills first'}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={disabled || total === 0n} onClick={() => onChange({})}>
+            Clear
+          </Button>
+        </div>
+      )}
       <ul className="space-y-2">
         {bills.map((bill) => {
           const error = serverErrors[bill.id] ?? problems[bill.id];

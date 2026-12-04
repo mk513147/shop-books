@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { setupUser } from '@/test/user-event';
-import type { Supplier, SupplierBalance } from '@/types/api';
+import type { OpenBill, Supplier, SupplierBalance } from '@/types/api';
 import { NewSupplierPaymentPage } from './SupplierPaymentFormPage';
 
 vi.setConfig({ testTimeout: 15_000 });
@@ -50,6 +50,10 @@ interface ApiState {
   payableList: Supplier[];
   /** Answer to POST /supplier-payments. */
   createResponse?: () => Response;
+  /** Unpaid bills of every supplier (default: none). */
+  bills?: OpenBill[];
+  /** Receives the body of POST /supplier-payments. */
+  onCreate?: (body: { amount: string; allocations: { expenseId: string; amount: string }[] }) => void;
 }
 
 function fakeApi(state: ApiState) {
@@ -58,6 +62,7 @@ function fakeApi(state: ApiState) {
     const url = new URL(String(input), 'http://localhost');
     const method = init.method ?? 'GET';
     if (method === 'POST' && url.pathname.endsWith('/supplier-payments')) {
+      state.onCreate?.(JSON.parse(String(init.body)));
       return state.createResponse?.() ?? Response.json({ payment: { id: 'p1' } }, { status: 201 });
     }
     if (url.pathname.endsWith('/suppliers')) {
@@ -69,7 +74,7 @@ function fakeApi(state: ApiState) {
       const s = all.find((x) => x.id === m[1]);
       if (!s) return Response.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, { status: 404 });
       if (m[2] === '/balance') return Response.json({ balance: balanceOf(s) });
-      if (m[2] === '/open-bills') return Response.json({ bills: [] });
+      if (m[2] === '/open-bills') return Response.json({ bills: state.bills ?? [] });
       return Response.json({ supplier: s });
     }
     return Response.json({ error: { code: 'NOT_FOUND', message: 'No route' } }, { status: 404 });
@@ -167,5 +172,69 @@ describe('supplier payment form: supplier dropdown', () => {
     await user.click(screen.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(screen.getAllByText('This supplier has no outstanding bills to pay').length).toBeGreaterThan(0));
     expect(screen.queryByText('Payment saved page')).not.toBeInTheDocument();
+  });
+});
+
+describe('supplier payment form: the amount is typed only once', () => {
+  const bill = (id: string, description: string, date: string, payable: string): OpenBill => ({
+    id,
+    expenseDate: date,
+    description,
+    invoiceReference: null,
+    amount: payable,
+    amountPaid: '0.00',
+    allocated: '0.00',
+    payable,
+  });
+  // Oldest first, as GET /suppliers/:id/open-bills returns them.
+  const BILLS = [bill('b1', 'Notebooks', '2026-11-01', '300.00'), bill('b2', 'Pens', '2026-11-05', '200.00')];
+
+  async function startPayment(state: Partial<ApiState> = {}) {
+    fakeApi({ payableList: [UNPAID], bills: BILLS, ...state });
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Supplier' }));
+    await user.click(await screen.findByRole('option', { name: /Unpaid Traders/ }));
+    await screen.findByLabelText('Notebooks');
+    return user;
+  }
+
+  it('fills the bills from the amount, oldest first, and sends exactly that', async () => {
+    let sent: Parameters<NonNullable<ApiState['onCreate']>>[0] | undefined;
+    const user = await startPayment({ onCreate: (body) => (sent = body) });
+    await user.type(screen.getByLabelText('Amount paid'), '350');
+    expect(screen.getByLabelText('Notebooks')).toHaveValue('300.00');
+    expect(screen.getByLabelText('Pens')).toHaveValue('50.00');
+
+    await user.click(screen.getByText('UPI'));
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await screen.findByText('Payment saved page');
+    expect(sent?.amount).toBe('350');
+    expect(sent?.allocations).toEqual([
+      { expenseId: 'b1', amount: '300.00' },
+      { expenseId: 'b2', amount: '50.00' },
+    ]);
+  });
+
+  it('more than is owed: every bill is paid in full and the rest stays unallocated', async () => {
+    const user = await startPayment();
+    await user.type(screen.getByLabelText('Amount paid'), '600');
+    expect(screen.getByLabelText('Notebooks')).toHaveValue('300.00');
+    expect(screen.getByLabelText('Pens')).toHaveValue('200.00');
+    expect(screen.getByText('Stays unallocated').nextElementSibling).toHaveTextContent('₹100.00');
+  });
+
+  it('a hand-changed bill amount is kept when the amount changes; "Fill automatically again" restores the automatic split', async () => {
+    const user = await startPayment();
+    await user.type(screen.getByLabelText('Amount paid'), '350');
+    await user.clear(screen.getByLabelText('Notebooks'));
+    await user.type(screen.getByLabelText('Notebooks'), '100');
+
+    await user.type(screen.getByLabelText('Amount paid'), '0'); // 3500
+    expect(screen.getByLabelText('Notebooks')).toHaveValue('100');
+    expect(screen.getByLabelText('Pens')).toHaveValue('50.00');
+
+    await user.click(screen.getByRole('button', { name: 'Fill automatically again (oldest first)' }));
+    expect(screen.getByLabelText('Notebooks')).toHaveValue('300.00');
+    expect(screen.getByLabelText('Pens')).toHaveValue('200.00');
   });
 });

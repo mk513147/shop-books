@@ -179,7 +179,7 @@ Registered once in the app shell (`ShortcutsProvider`). Active only when `(hover
 | F4 | Product quick lookup | Works even while a normal input has focus. Opens a dialog over the current screen (nothing navigates; a half-filled form stays mounted). Typing in it is not counted as unsaved work. Esc (one press) closes it and restores focus, the caret and the selection. |
 | Esc | Close the dialog | Native `<dialog>` cancel; inside the lookup's search box Esc closes rather than clearing. |
 
-Ignored: auto-repeat, Ctrl/Alt/Meta/Shift, IME composition, while another dialog is open. F1, F5, F11, F12 (and F3, F6, F7, F8) are never handled. Hints: `F2` on the sidebar's Add expense, `F4` on the sidebar's Product lookup button, and a **Keyboard shortcuts** help panel (sidebar). Phones get a search button in the top bar for the same lookup.
+Ignored: auto-repeat, Ctrl/Alt/Meta/Shift, IME composition, while another dialog is open. F1, F5, F11, F12 (and F3, F6, F7, F8) are never handled. Hints: `F4` on the Product lookup button and `F2` on the Add expense button, both on the right of the desktop top bar, next to the **Keyboard shortcuts** help button. Phones get a search button in the top bar for the same lookup.
 
 ## Tests
 

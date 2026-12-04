@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shop-Books Ledger Quest</title>
+<meta name="description" content="A 2D game that teaches how the Shop-Books project works: walk around the shop and play a mini-game in every corner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="game/style.css">
+</head>
+<body data-dev="off">
+
+<header class="hud">
+  <div class="hud-in">
+    <div class="brand"><span class="logo" data-bahi></span><b>Ledger Quest</b></div>
+    <span class="score" title="Stars earned"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5z"/></svg><span id="score">0/24</span></span>
+    <span class="rank" id="rank"></span>
+    <button type="button" class="btn" id="hint-btn">Hint from Bahi</button>
+    <label class="switch" title="Show the real code details inside every explanation"><input type="checkbox" id="dev-toggle"> Code notes</label>
+    <button type="button" class="btn" id="cert-btn" hidden>Certificate</button>
+    <button type="button" class="btn ghost" id="sound-btn" aria-label="Sound on or off"></button>
+    <button type="button" class="btn ghost" id="set-btn" aria-label="Settings">Settings</button>
+  </div>
+</header>
+
+<main class="hub">
+  <div class="map-wrap">
+    <div class="map-box">
+      <canvas id="map" width="416" height="256" role="img" aria-label="A top-down pixel-art stationery shop. Eight corners each open a mini-game; the same places are listed as buttons below the map."></canvas>
+      <div id="pins"></div>
+      <button type="button" class="prompt" id="prompt" hidden></button>
+    </div>
+    <div class="dlg" id="dlg" hidden role="status" aria-live="polite"><span class="dlg-b" data-bahi></span><div class="dlg-text"></div><button type="button" class="btn primary dlg-next">Next</button></div>
+  </div>
+  <p class="hub-tip">Walk with arrow keys or WASD, or tap the map. Press E at a glowing corner. You can also pick a place below.</p>
+  <nav class="places" id="places" aria-label="Places in the shop"></nav>
+</main>
+
+<section class="stage" id="stage" hidden aria-label="Mini-game">
+  <div class="stage-head">
+    <div class="t"><span class="ti" id="stage-icon"></span><span id="stage-title"></span></div>
+    <button type="button" class="btn" id="stage-close" onclick="LQ.close()">Back to the shop</button>
+  </div>
+  <div id="stage-body"><div id="stage-root" class="stage-inner"></div></div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<canvas id="confetti" hidden aria-hidden="true"></canvas>
+
+<dialog id="start" class="gd" aria-labelledby="start-title">
+  <div class="dg">
+    <div style="display:flex;gap:14px;align-items:center"><span data-bahi style="width:72px;height:72px;flex:none"></span><div><p class="eyebrow">A game about the Shop-Books project</p><h1 id="start-title" class="game-h" style="font-size:36px">Ledger Quest</h1></div></div>
+    <p>Namaste! I'm <b>Bahi</b>, the shop's red account book. The shop keeps its books in an app called <b>Shop-Books</b>, and you are the new apprentice.</p>
+    <p>Instead of reading about how it works, you will <b>do things</b>: run the counter, guard the server, build the system, spot bugs. Every corner of the shop is a different game.</p>
+    <label class="field">Your name (it goes on your certificate)<input type="text" id="st-name" maxlength="40" autocomplete="off" placeholder="e.g. Priya"></label>
+    <button type="button" class="btn primary big" id="st-go">Open the shop</button>
+  </div>
+</dialog>
+
+<dialog id="settings" class="gd" aria-labelledby="set-title">
+  <div class="dg">
+    <h2 id="set-title" class="game-h" style="font-size:26px">Settings</h2>
+    <label class="field">Your name<input type="text" id="set-name" maxlength="40" autocomplete="off"></label>
+    <p class="hint">Your stars are saved in this browser only.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn danger" id="reset-btn">Reset all progress</button><button type="button" class="btn" data-close>Close</button></div>
+    <div class="msg err" id="reset-ask" hidden>Start over with zero stars?
+      <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn primary" id="reset-yes">Yes, start over</button><button type="button" class="btn ghost" id="reset-no">Keep my stars</button></div></div>
+  </div>
+</dialog>
+
+<dialog id="cert" class="gd" aria-labelledby="cert-title">
+  <div class="cert">
+    <span data-bahi style="width:64px;height:64px"></span>
+    <p class="eyebrow">Shop-Books · Ledger Quest</p>
+    <h2 id="cert-title" class="game-h" style="font-size:30px">Certificate of Bookkeeping</h2>
+    <p>This is to certify that</p>
+    <p class="cert-name" id="cert-name"></p>
+    <p>explored every corner of the Shop-Books project and learned how it works by doing.</p>
+    <p style="font-weight:700" id="cert-rank"></p>
+    <p class="hint" id="cert-stats"></p><p class="hint" id="cert-date"></p>
+    <div class="no-print" style="display:flex;gap:8px;justify-content:center"><button type="button" class="btn primary" id="cert-print">Print certificate</button><button type="button" class="btn ghost" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<script src="game/core.js"></script>
+<script src="game/g-counter.js"></script>
+<script src="game/g-gate.js"></script>
+<script src="game/g-workshop.js"></script>
+<script src="game/g-office.js"></script>
+<script src="game/g-detective.js"></script>
+<script src="game/g-phones.js"></script>
+<script src="game/g-storeroom.js"></script>
+<script src="game/g-board.js"></script>
+<script src="game/hub.js"></script>
+</body>
+</html>
