@@ -2,6 +2,12 @@
 
 Runbook for moving Shop-Books' production database from Neon (free plan, metered in CU-hours) to Supabase (free plan, no compute-hour meter). Written for Windows PowerShell. Nothing in the application's SQL, migrations or business rules changes: Supabase is plain PostgreSQL.
 
+> **Done on 2026-12-11.** Production now runs on Supabase (Session pooler) with migrations 0001–0020. Neon is kept untouched as a fallback until about 2027-01-10. Lessons from the move, already folded into the steps below:
+> - **Copy the data before pointing Render at Supabase.** Render was switched first, so the API met an empty database and every request (sign-in included) answered 500 until it was pointed back at Neon.
+> - **Don't set `PGSSLROOTCERT` for the whole session.** psql then verifies Neon against the Supabase certificate (`SSL error: certificate verify failed`). Put `sslrootcert=` in the Supabase URL only.
+> - The restore always stops once at `CREATE SCHEMA public;` on Supabase: remove that line first (step 4).
+> - `npm run db:status` showing **every** migration as PENDING means the URL points at an empty or wrong database: never run `db:migrate` then.
+
 **Why:** Neon's free plan stops the database for the rest of the month once its 100 CU-hours are used. The keep-alive Worker pinging `/api/v1/health` every 5 minutes kept Neon awake 24/7 (≈ 180 CU-hours/month). Supabase's free plan has no compute meter; its limits are 500 MB of database storage and a pause after 7 days with no activity (the keep-alive ping prevents that).
 
 **Size check:** at typical shop volumes two years of data is roughly 100–250 MB. Check the real figure in the Neon dashboard before you start (project → Storage).
@@ -51,15 +57,17 @@ Then collect three things:
 # Neon: the DIRECT (non "-pooler") URL from the Neon console. psql/pg_dump treat sslmode=require as "encrypted".
 $NEON = "postgresql://<neon-user>:<neon-password>@<neon-host>/<neon-db>?sslmode=require"
 
-# Supabase: the Session pooler URL, verified against the downloaded certificate.
-$env:PGSSLROOTCERT = "C:\shop-books\supabase-ca.crt"
-$SUPA = "postgresql://postgres.<project-ref>:<supabase-password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=verify-full"
+# Supabase: the Session pooler URL (Supabase -> Connect -> Session pooler; the host may start with aws-0- or aws-1-),
+# verified against the downloaded certificate. The certificate goes in THIS URL only: a session-wide
+# PGSSLROOTCERT would make psql verify Neon against it too and fail with "certificate verify failed".
+$env:Path += ";C:\Program Files\PostgreSQL\18\bin"   # if psql / pg_dump are not found
+$SUPA = "postgresql://postgres.<project-ref>:<supabase-password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=C:/shop-books/supabase-ca.crt"
 
 psql $NEON -c "select version();"
 psql $SUPA -c "select version();"
 ```
 
-Both commands must print a version. If the password contains `@`, `:`, `/` or `#`, URL-encode it (`@` → `%40`).
+Both commands must print a version. If the password contains `@`, `:`, `/` or `#`, URL-encode it (`@` → `%40`, `:` → `%3A`, `/` → `%2F`, `#` → `%23`). Also check that Supabase is still empty: `psql $SUPA -c "select count(*) from information_schema.tables where table_schema='public';"` must print 0.
 
 ---
 
@@ -83,6 +91,10 @@ Keep `neon-full.dump` somewhere safe (not only on this PC). If you upgraded Neon
 ## 4. Restore into Supabase
 
 ```powershell
+# Supabase already has a public schema, so the dump's CREATE SCHEMA line must go (kept UTF-8: do not use Set-Content).
+$t = [IO.File]::ReadAllText("$PWD\shopbooks.sql")
+[IO.File]::WriteAllText("$PWD\shopbooks.sql", [regex]::Replace($t, '(?m)^CREATE SCHEMA public;\r?\n', ''))
+
 # Extensions the migrations use (Supabase allows both).
 psql $SUPA -v ON_ERROR_STOP=1 -c "create extension if not exists citext with schema public; create extension if not exists pg_trgm with schema public;"
 
@@ -128,7 +140,9 @@ Set-Location D:\Projects\Shop-Books
 $env:NODE_ENV = "production"
 $env:DATABASE_URL = "postgresql://postgres.<project-ref>:<supabase-password>@aws-0-<region>.pooler.supabase.com:5432/postgres"
 $env:DATABASE_SSL_CA = Get-Content C:\shop-books\supabase-ca.crt -Raw
-npm run db:status        # every migration up to 0017 must be "applied", none "PENDING"
+npm run db:status        # every migration Neon had must be "applied"; only migrations newer than Neon may be PENDING
+# if any are pending: npm --prefix server run build; npm --prefix server run db:migrate:built -- --yes --confirm-database=postgres
+# then run the row-level security command from step 4 again, so tables created by those migrations are covered
 Remove-Item Env:DATABASE_URL, Env:DATABASE_SSL_CA, Env:NODE_ENV
 ```
 

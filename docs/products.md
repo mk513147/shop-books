@@ -224,11 +224,11 @@ Every existing guard still applies to the override (local host only, exact name 
 
 0015–0017 are **additive**: no existing row changes, the CHECK lists only grow, the new flags default to FALSE, and the previously deployed application keeps working against them. **Forward-only:** once product audit rows exist, the narrower CHECK lists cannot be restored (the audit log is append-only), so fixes after release are new migrations; the safety net for production is a Neon branch / snapshot taken right before migrating. 0015 replaces CHECK constraints on `financial_audit_events`, `auth_events` and `idempotency_keys`, which validates every existing row under an exclusive lock (writes to those tables wait for the duration; no row is rewritten) — migrate in a quiet period.
 
-**Status on 2026-12-11:** `shop_books_dev` migrated from 0010 to 0020 after a backup (`D:\ShopBooksBackups\shop_books_dev_before_0011-0020_2026-12-11_204227.dump`); expense and category-link counts match, every supplier's display name equals its name, and its categories got starting specification lists (Notebook (Copy), Stationary, Toys). `shop_books_test` is migrated by the tests. Production (Supabase) was at 0017 when it moved there; 0018–0020 must be applied **before** the new API is deployed (backup first; `NODE_ENV=production npm --prefix server run db:migrate:built -- --yes --confirm-database=postgres` with `DATABASE_URL` and `DATABASE_SSL_CA` set, see [supabase-migration.md](supabase-migration.md)).
+**Status on 2026-12-11:** `shop_books_dev` migrated from 0010 to 0020 after a backup (`D:\ShopBooksBackups\shop_books_dev_before_0011-0020_2026-12-11_204227.dump`); expense and category-link counts match, every supplier's display name equals its name, and its categories got starting specification lists (Notebook (Copy), Stationary, Toys). `shop_books_test` is migrated by the tests. Production: Neon was at 0017; on 2026-12-11 its data was copied to Supabase and 0018–0020 were applied there before the API was deployed (see [supabase-migration.md](supabase-migration.md)).
 
 ## Production rollout
 
-Nothing below has been done; each step is for the owner (or with the owner's approval). **Blockers:** an independent re-audit of this remediation, and steps 1–2.
+Kept as a record: 0015–0017 reached production on Neon, which has since moved to Supabase (production is at 0020). Each step is for the owner (or with the owner's approval). **Blockers:** an independent re-audit of this remediation, and steps 1–2.
 
 1. **Neon checks** (Neon console SQL editor, production branch, as the role in `DATABASE_URL`):
 1. **Neon checks** (Neon console SQL editor, production branch, as the role in `DATABASE_URL`). All are read-only and work on PostgreSQL 14–18:

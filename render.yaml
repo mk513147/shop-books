@@ -14,8 +14,12 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL # Neon DIRECT (non "-pooler") connection string
+      - key: DATABASE_URL # Supabase SESSION pooler (port 5432, not 6543), without ?sslmode (docs/supabase-migration.md)
         sync: false
+      - key: DATABASE_SSL_CA # Supabase CA certificate (PEM; literal \n accepted) for verified TLS
+        sync: false
+      - key: DATABASE_POOL_MAX # stays inside the free session pooler's connection limit
+        value: "5"
       - key: SESSION_SECRET
         sync: false
       - key: FRONTEND_URL # the exact Vercel production origin, e.g. https://shop-books.vercel.app

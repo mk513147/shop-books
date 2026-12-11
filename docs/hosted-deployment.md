@@ -1,4 +1,6 @@
-# Hosted deployment: Vercel + Render + Neon + desktop document storage
+# Hosted deployment: Vercel + Render + Supabase + desktop document storage
+
+> **Database moved to Supabase on 2026-12-11** ([supabase-migration.md](supabase-migration.md)). Below, read "Neon" as the PostgreSQL database; the connection settings are the Supabase ones listed under Render.
 
 > **Bill attachments are postponed (2026-11-10).** The current release runs **without** the storage agent and Cloudflare Tunnel: `DOCUMENT_STORAGE_DRIVER=disabled` on Render and no `VITE_BILL_ATTACHMENTS` on Vercel. The storage-agent parts below describe how attachments will work when they are reactivated. See [bill-attachments-postponed.md](bill-attachments-postponed.md).
 
@@ -12,7 +14,7 @@
                               │                   │
                               │ TLS               │ HTTPS, HMAC-signed requests
                               ▼                   ▼
-                          Neon PostgreSQL     https://<storage-host>  Cloudflare Tunnel
+                       Supabase PostgreSQL    https://<storage-host>  Cloudflare Tunnel
                                                   │
                                                   ▼
                                    Windows desktop: storage agent 127.0.0.1:8787
@@ -58,13 +60,13 @@ Recommended: protect the tunnel hostname additionally with Cloudflare Access (se
 | Health check path | `/api/v1/health` |
 | Node | from `engines` (`>=22.12.0`) |
 
-Environment (names only): `NODE_ENV=production`, `DATABASE_URL` (Neon **direct**, not `-pooler`: advisory locks need a session), `SESSION_SECRET`, `FRONTEND_URL` (exact Vercel origin), `SESSION_COOKIE_SAMESITE=lax`, `TRUST_PROXY=2`, `DOCUMENT_STORAGE_DRIVER=disabled` while attachments are postponed (later: `agent` plus `DOCUMENT_STORAGE_AGENT_URL` and `DOCUMENT_STORAGE_AGENT_SECRET`), `EMAIL_PROVIDER=none`, `REPORT_SCHEDULER_ENABLED=false`, optional `SHOP_NAME`, `APP_VERSION`, `LOG_LEVEL`. Leave `HOST` unset; Render provides `PORT`.
+Environment (names only): `NODE_ENV=production`, `DATABASE_URL` (Supabase **Session pooler**, port 5432, without `?sslmode`; never the transaction pooler on 6543: advisory locks need a session), `DATABASE_SSL_CA` (Supabase CA certificate), `DATABASE_POOL_MAX=5`, `SESSION_SECRET`, `FRONTEND_URL` (exact Vercel origin), `SESSION_COOKIE_SAMESITE=lax`, `TRUST_PROXY=2`, `DOCUMENT_STORAGE_DRIVER=disabled` while attachments are postponed (later: `agent` plus `DOCUMENT_STORAGE_AGENT_URL` and `DOCUMENT_STORAGE_AGENT_SECRET`), `EMAIL_PROVIDER=none`, `REPORT_SCHEDULER_ENABLED=false`, optional `SHOP_NAME`, `APP_VERSION`, `LOG_LEVEL`. Leave `HOST` unset; Render provides `PORT`.
 
-Migrations (once per release, from the Render shell; Neon is a remote host, so the exact name is required; `sslmode` and `channel_binding` in Neon's URL are accepted):
+Migrations (once per release, **before** deploying an API that needs them; from the Render shell or from a PC with `NODE_ENV=production`, `DATABASE_URL` and `DATABASE_SSL_CA` set; a remote host needs the exact database name, `postgres` on Supabase):
 
 ```bash
 npm run db:status:built
-npm run db:migrate:built -- --yes --confirm-database=<neon database name>
+npm run db:migrate:built -- --yes --confirm-database=postgres
 npm run owner:create:built     # first deployment only
 ```
 
@@ -79,4 +81,4 @@ npm run owner:create:built     # first deployment only
 - Through Cloudflare Tunnel: agent reachability, latency and timeouts (only direct local HTTP was tested).
 - Vercel's external rewrite: request body size limit for 10 MB uploads, timeouts, and that `Origin` and `Set-Cookie` pass through unchanged.
 - `TRUST_PROXY=2`: check after the first deploy that the logged client IPs are the visitors', not Vercel's or Render's. Direct requests to the `onrender.com` URL bypass Vercel; per-account lockout still applies.
-- Neon cold starts vs. the 5 s connection timeout.
+- Supabase pauses a free project after 7 days without activity; the keep-alive ping prevents that.

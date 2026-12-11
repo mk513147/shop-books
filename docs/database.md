@@ -325,7 +325,7 @@ Two different businesses can have the same name. Additive: `suppliers.label` (op
 
 `product_groups (id, created_at, created_by)` and `products.group_id → product_groups` (nullable, partial index `products_group_idx`). Models of one product (a register in 140 and 172 pages) stay separate products with their own prices, codes and suppliers; the group only ties them together. The `idempotency_keys.operation` CHECK gains `product.create_models` (the list only grows). Existing products keep `group_id` NULL. Rollback: drop the column and the table and restore the CHECK list, once no idempotency row uses the new operation.
 
-**Status (0018–0020):** additive; the previously deployed API keeps working against them, but the **new API needs them** (it reads `display_name`, `product_specs` and `group_id`): migrate the database first, then deploy the API. Upgrade from 0017 is covered by `server/tests/catalogueModels.integration.test.ts`.
+**Status (0018–0020):** additive; the previously deployed API keeps working against them, but the **new API needs them** (it reads `display_name`, `product_specs` and `group_id`): migrate the database first, then deploy the API. Upgrade from 0017 is covered by `server/tests/catalogueModels.integration.test.ts`. Applied on 2026-12-11 to `shop_books_dev` (after a backup) and to production (Supabase, right after the data was copied from Neon).
 
 ### `0008_reporting_indexes` (Stage 4)
 

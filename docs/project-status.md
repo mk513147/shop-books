@@ -12,7 +12,7 @@ This is the project's status record (the equivalent of a `PHASE_1_STATUS.md`). I
 | 3D | Customer management and customer ledger | Implemented; awaiting owner's manual testing |
 | 4 | Dashboard and financial reports | Implemented; awaiting owner's manual testing |
 | 5 | Excel export and automated monthly e-mail reports | Implemented; awaiting owner's manual testing. **E-mail delivery needs a real provider adapter + credentials (not implemented)** |
-| 9 | Product catalogue (products entered by hand, suppliers & purchase prices, search, F2/F4 shortcuts; Excel import postponed) | Implemented and remediated after a security audit; awaiting independent re-audit, owner's manual testing and production rollout ([products.md](products.md)). Migrations 0015–0017 applied to local test databases only. |
+| 9 | Product catalogue (products entered by hand, suppliers & purchase prices, search, F2/F4 shortcuts; Excel import postponed) | Implemented and remediated after a security audit; awaiting independent re-audit, owner's manual testing and production rollout ([products.md](products.md)). Migrations 0015–0020 applied in production (Supabase, 2026-12-11). |
 
 ## Stage 3B — Bill attachments and private document storage
 
@@ -200,7 +200,7 @@ Blocking items are marked **[blocker]**.
 Implemented (details: [products.md](products.md)):
 
 - [x] Migrations `0015_products`, `0016_product_search_words`, `0017_product_catalogue_hardening` (additive; upgrade from 0014 tested).
-- [x] Supplier labels for same-named businesses (0018), category specification lists (0019), product models / groups (0020); always-visible shortcut panel on wide desktops; no page shift when a dialog opens; Back after saving a form no longer reopens it. Applied to `shop_books_dev` on 2026-12-11; production pending (migrate, then deploy the API).
+- [x] Supplier labels for same-named businesses (0018), category specification lists (0019), product models / groups (0020); always-visible shortcut panel on wide desktops; no page shift when a dialog opens; Back after saving a form no longer reopens it. Applied on 2026-12-11 to `shop_books_dev` and to production, which moved from Neon to Supabase the same day.
 - [x] Products CRUD with deactivate/reactivate, optimistic locking, idempotent create, SP > MRP confirmation (actor + time stored), unique SKU/barcode among active products.
 - [x] Categories: "Use for products" flag (default off), product counts; brands: product counts.
 - [x] Suppliers per product, preferred supplier, effective purchase price; default purchase price.
