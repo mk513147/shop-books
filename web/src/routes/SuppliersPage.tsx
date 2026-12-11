@@ -15,12 +15,13 @@ import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { AuditHistory } from '@/features/audit/AuditHistory';
 import { SupplierFormDialog } from '@/features/suppliers/SupplierForm';
-import { useSupplierHistory, useSuppliers, useUpdateSupplier } from '@/features/suppliers/suppliers-api';
+import { supplierDisplayName, useSupplierHistory, useSuppliers, useUpdateSupplier } from '@/features/suppliers/suppliers-api';
 import { cn } from '@/lib/utils';
 import type { Supplier } from '@/types/api';
 
 const SUPPLIER_FIELDS: Record<string, string> = {
   name: 'Name',
+  label: 'Label',
   phone: 'Phone',
   address: 'Address',
   notes: 'Notes',
@@ -64,7 +65,7 @@ function SupplierActions({ supplier, open }: { supplier: Supplier; open: (d: Dia
         {supplier.isActive ? <Archive aria-hidden="true" /> : <ArchiveRestore aria-hidden="true" />}
         {supplier.isActive ? 'Archive' : 'Reactivate'}
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => open({ kind: 'history', supplier })} aria-label={`History of ${supplier.name}`}>
+      <Button size="sm" variant="ghost" onClick={() => open({ kind: 'history', supplier })} aria-label={`History of ${supplierDisplayName(supplier)}`}>
         <History aria-hidden="true" />
         <span className="md:sr-only">History</span>
       </Button>
@@ -100,7 +101,7 @@ export function ArchiveDialog({ supplier, onClose }: { supplier: Supplier | null
                 { id: supplier.id, version: supplier.version, isActive: !supplier.isActive },
                 {
                   onSuccess: () => {
-                    toast({ title: archiving ? 'Supplier archived' : 'Supplier reactivated', description: supplier.name, tone: 'success' });
+                    toast({ title: archiving ? 'Supplier archived' : 'Supplier reactivated', description: supplierDisplayName(supplier), tone: 'success' });
                     close();
                   },
                 },
@@ -254,7 +255,7 @@ export function SuppliersPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <Link to={`/suppliers/${s.id}`} className={cn('block font-semibold break-words hover:underline', !s.isActive && 'text-muted-foreground')}>
-                      {s.name}
+                      {supplierDisplayName(s)}
                     </Link>
                     <Link to={`/expenses?supplierId=${s.id}&status=all`} className="text-xs font-medium text-primary">
                       {s.expenseCount} expense{s.expenseCount === 1 ? '' : 's'}
@@ -314,7 +315,7 @@ export function SuppliersPage() {
                   <tr key={s.id} className={cn('align-top', !s.isActive && 'text-muted-foreground')}>
                     <td className="px-4 py-3">
                       <Link to={`/suppliers/${s.id}`} className={cn('font-semibold hover:underline', s.isActive ? 'text-foreground' : 'text-muted-foreground')}>
-                        {s.name}
+                        {supplierDisplayName(s)}
                       </Link>
                       {!s.isActive && <StatusBadge status="archived" className="ml-2 align-middle" />}
                       {s.notes && <p className="mt-0.5 line-clamp-2 max-w-xs text-xs text-muted-foreground">{s.notes}</p>}

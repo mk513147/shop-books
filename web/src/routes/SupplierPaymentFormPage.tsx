@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/select';
 import { AllocationEditor, draftProblems, draftToAllocations, oldestFirstDraft, type AllocationDraft } from '@/features/supplierPayments/AllocationEditor';
 import { useCreatePayment, useOpenBills, useSupplierBalance } from '@/features/supplierPayments/payments-api';
 import { SupplierPicker } from '@/features/suppliers/SupplierPicker';
-import { useSupplier } from '@/features/suppliers/suppliers-api';
+import { supplierDisplayName, useSupplier } from '@/features/suppliers/suppliers-api';
 import { ApiError } from '@/lib/api-client';
 import { todayInKolkata } from '@/lib/dates';
 import { optionalText, pastOrTodayDate, positiveMoney } from '@/lib/form-schemas';
@@ -79,7 +79,7 @@ export function NewSupplierPaymentPage() {
 
   useEffect(() => {
     if (preset.data && !supplier) {
-      setSupplier({ id: preset.data.id, name: preset.data.name, isActive: preset.data.isActive });
+      setSupplier({ id: preset.data.id, name: supplierDisplayName(preset.data), isActive: preset.data.isActive });
       setValue('supplierId', preset.data.id);
     }
   }, [preset.data, supplier, setValue]);
@@ -144,7 +144,7 @@ export function NewSupplierPaymentPage() {
               notes: values.notes.trim() || null,
               allocations,
             });
-            navigate(`/supplier-payments/${payment.id}`, { state: { notice: 'Payment recorded.' } });
+            navigate(`/supplier-payments/${payment.id}`, { replace: true, state: { notice: 'Payment recorded.' } });
           } catch (err) {
             if (err instanceof ApiError && err.details?.length) {
               const allocErrors: Record<string, string> = {};

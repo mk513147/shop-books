@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
-import type { Category } from '@/types/api';
+import type { Category, ProductSpecField } from '@/types/api';
 
 export type CategoryStatus = 'active' | 'archived' | 'all';
 
@@ -27,6 +27,16 @@ export const useCreateCategory = () =>
 
 export const useUpdateCategory = () =>
   useCategoryMutation(
-    ({ id, ...changes }: { id: string; name?: string; description?: string | null; isActive?: boolean; isProductUsable?: boolean }) =>
+    ({
+      id,
+      ...changes
+    }: {
+      id: string;
+      name?: string;
+      description?: string | null;
+      isActive?: boolean;
+      isProductUsable?: boolean;
+      productSpecs?: ProductSpecField[];
+    }) =>
       apiRequest(`/categories/${id}`, { method: 'PATCH', json: changes }),
   );

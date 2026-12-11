@@ -118,6 +118,13 @@ Behaviour:
 | `0011_document_upload_queue` | `document_upload_queue` (bill documents waiting for the desktop storage agent). |
 | `0012_expense_classification` | `brands`, `supplier_brands`, `expense_category_links` (several categories per expense; backfilled), `expense_brands`; audit extensions. |
 | `0013_salesmen` | `salesmen` (standalone directory); audit entity `salesman`. |
+| `0014_customer_due_categories` | Optional category and settlement id on customer dues. |
+| `0015_products` | Product catalogue: `products`, `product_costs`, `product_suppliers`, search, flags (see [products.md](products.md)). |
+| `0016_product_search_words` | Typo-tolerance vocabulary for product search. |
+| `0017_product_catalogue_hardening` | Purchase-price change permission, case-insensitive barcodes, search locking. |
+| `0018_supplier_labels` | `suppliers.label` + generated `display_name`; active suppliers unique by (name, label). |
+| `0019_category_product_specs` | `expense_categories.product_specs` (the specification list a category's products get); starting lists seeded by category name. |
+| `0020_product_groups` | `product_groups`, `products.group_id` (models of one product); idempotency operation `product.create_models`. |
 
 ### `0002_auth` tables
 
@@ -253,7 +260,7 @@ Additive; no existing row is changed (only the audit entity list and idempotency
 
 ### Migration order and verification
 
-`0001` → `0002` → `0003` → `0004` → `0005` → `0006` → `0007` → `0008` → `0009` → `0010` → `0011` → `0012` → `0013`.
+`0001` → `0002` → `0003` → `0004` → `0005` → `0006` → `0007` → `0008` → `0009` → `0010` → `0011` → `0012` → `0013` → `0014` → `0015` → `0016` → `0017` → `0018` → `0019` → `0020`.
 
 **Status on 2026-11-02 (verified with `db:status` / `schema_migrations`):** `shop_books_dev` and `shop_books_test` both have 0001–0010. 0010 was applied to `shop_books_dev` after a backup (`D:\ShopBooksBackups\shop_books_dev_before_0010_2026-11-02_214312.dump`); a row-by-row comparison showed every existing table unchanged apart from the new `schema_migrations` row and the backfilled `expense_payments` rows. No production database exists yet.
 
@@ -305,6 +312,20 @@ Typo-tolerance vocabulary `product_search_words(word)` (GIN trigram index), fill
 Security-audit fixes, additive. `users.can_edit_purchase_prices boolean NOT NULL DEFAULT false` + CHECK `users_edit_prices_needs_view` (changing purchase prices requires seeing them). Barcode uniqueness among active products and the barcode lookup index move to `lower(barcode)` (stored values unchanged; the migration stops with a clear message, changing nothing, if two active products already share a barcode that differs only in letter case); new `products_sku_lookup_idx` on `lower(sku)`. New function `product_search_lock()` (transaction-scoped advisory lock, key 726001003); `refresh_product_search` becomes PL/pgSQL, takes the lock first and then reads with a fresh snapshot; the brand / category / supplier rename triggers take the lock before choosing which products to refresh. Result: search documents stay correct when product edits and renames race, and refreshes cannot deadlock each other (cost: product-catalogue writes are serialised for the rest of their short transaction). Relies on READ COMMITTED (the default). Requires a Unicode-aware database character type for non-ASCII search (see [products.md](products.md#schema)).
 
 **Status (0015–0017):** applied only to local test databases (0015–0016 to `shop_books_test`; 0015–0017 to a separate disposable `shop_books_catalogue_fix_test` on a throwaway local cluster). `shop_books_dev` is at 0010. **Forward-only** once product audit rows exist (append-only audit log); take a Neon branch before migrating production and run the checks first (see [products.md → Production rollout](products.md#production-rollout)). The import tables of 0015 stay in place but are unused: Excel import is postponed.
+
+### `0018_supplier_labels`
+
+Two different businesses can have the same name. Additive: `suppliers.label` (optional, trimmed with single spaces, 1–60 characters; CHECK `suppliers_label_valid`) and `suppliers.display_name` (`GENERATED ALWAYS … STORED`: `name (label)`, or just `name` without a label). The unique index `suppliers_active_name_unique` is replaced by `suppliers_active_name_label_unique` on `(lower(name), lower(coalesce(label, '')))` among active suppliers: a second active "Sharma Traders" is allowed only with a different label (for example the town or what they supply). Existing suppliers get no label, so nothing they show changes. Every screen, report and search uses `display_name`. Rollback (only while no two active suppliers share a name): recreate the old index, drop the new one and both columns.
+
+### `0019_category_product_specs`
+
+`expense_categories.product_specs jsonb NOT NULL DEFAULT '[]'` (CHECK: an array of at most 12 items, at most 8 KB). Each item is `{key, label, type: text|number, unit, options[], varies}`; the API validates the shape (`server/src/modules/categories/productSpecs.ts`). Keys `size`, `page_count`, `gsm` and `binding` keep using the product's own columns; any other key is stored in `products.attributes`. Categories whose **name** clearly says what they hold get a starting list, only while their list is empty (first match wins): notebooks / copies / registers / diaries, pens, ice cream, snacks, drinks, toys, books, stationery / art / craft. Other categories keep an empty list, and the product form shows the general fields as before. No product row changes. Rollback: drop the column.
+
+### `0020_product_groups`
+
+`product_groups (id, created_at, created_by)` and `products.group_id → product_groups` (nullable, partial index `products_group_idx`). Models of one product (a register in 140 and 172 pages) stay separate products with their own prices, codes and suppliers; the group only ties them together. The `idempotency_keys.operation` CHECK gains `product.create_models` (the list only grows). Existing products keep `group_id` NULL. Rollback: drop the column and the table and restore the CHECK list, once no idempotency row uses the new operation.
+
+**Status (0018–0020):** additive; the previously deployed API keeps working against them, but the **new API needs them** (it reads `display_name`, `product_specs` and `group_id`): migrate the database first, then deploy the API. Upgrade from 0017 is covered by `server/tests/catalogueModels.integration.test.ts`.
 
 ### `0008_reporting_indexes` (Stage 4)
 

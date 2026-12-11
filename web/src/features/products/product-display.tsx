@@ -5,9 +5,19 @@ import type { SellingUnit } from '@/types/api';
 
 export const UNIT_LABELS: Record<SellingUnit, string> = { piece: 'Piece', pack: 'Pack', box: 'Box', set: 'Set', ream: 'Ream' };
 
-/** "A4 · 140 pages · 70 GSM · spiral" (only the specifications that exist). */
-export function specSummary(p: { size: string | null; pageCount: number | null; gsm: number | null; binding: string | null }): string {
-  return [p.size, p.pageCount ? `${p.pageCount} pages` : null, p.gsm ? `${p.gsm} GSM` : null, p.binding].filter(Boolean).join(' · ');
+/**
+ * "A4 · 140 pages · 70 GSM · spiral" (only the specifications that exist), then other details
+ * ("Blue · 0.7"): what tells one model from another. Pass `attributes: undefined` to leave them out.
+ */
+export function specSummary(p: {
+  size: string | null;
+  pageCount: number | null;
+  gsm: number | null;
+  binding: string | null;
+  attributes?: Record<string, string | number> | undefined;
+}): string {
+  const details = Object.values(p.attributes ?? {}).map((v) => String(v).trim()).filter((v) => v !== '' && v.length <= 30);
+  return [p.size, p.pageCount ? `${p.pageCount} pages` : null, p.gsm ? `${p.gsm} GSM` : null, p.binding, ...details].filter(Boolean).join(' · ');
 }
 
 /** "Pack of 12" / "" for single pieces. */

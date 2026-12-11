@@ -263,12 +263,12 @@ export async function supplierBreakdown(db: Queryable, f: ExpenseFilters, limit 
   const bind = binder(params);
   const where = ['e.voided_at IS NULL', `e.expense_date BETWEEN ${bind(f.from)}::date AND ${bind(f.to)}::date`, ...expenseConditions(f, bind)];
   const rows = await db.query<{ id: string | null; name: string | null; is_active: boolean | null; amount: string; count: number; outstanding: string }>(
-    `SELECT s.id, s.name, s.is_active, sum(e.amount)::numeric(20,2) AS amount, count(*)::int AS count,
+    `SELECT s.id, s.display_name AS name, s.is_active, sum(e.amount)::numeric(20,2) AS amount, count(*)::int AS count,
             sum(e.amount - e.amount_paid - al.allocated)::numeric(20,2) AS outstanding
        FROM expenses e LEFT JOIN suppliers s ON s.id = e.supplier_id ${ALLOCATED_LATERAL}
       WHERE ${where.join(' AND ')}
-      GROUP BY s.id, s.name, s.is_active
-      ORDER BY sum(e.amount) DESC, lower(s.name) NULLS LAST
+      GROUP BY s.id, s.display_name, s.is_active
+      ORDER BY sum(e.amount) DESC, lower(s.display_name) NULLS LAST
       LIMIT ${bind(limit)}`,
     params,
   );
@@ -454,7 +454,7 @@ export async function supplierReport(
                 WHERE e.voided_at IS NULL AND e.supplier_id IS NOT NULL AND e.amount - e.amount_paid - al.allocated > 0
                 GROUP BY e.supplier_id) ob ON ob.supplier_id = s.id
     WHERE ${where.join(' AND ')}`;
-  const columns = `s.id, s.name, s.is_active,
+  const columns = `s.id, s.display_name AS name, s.is_active,
     COALESCE(pe.amount, 0)::numeric(20,2) AS period_expenses, COALESCE(pe.count, 0)::int AS period_count,
     COALESCE(pe.paid, 0)::numeric(20,2) AS period_paid, COALESCE(pp.amount, 0)::numeric(20,2) AS period_payments,
     b.total_bills, b.paid_at_purchase, b.allocated, (b.paid_at_purchase + b.allocated)::numeric(20,2) AS total_settled,
@@ -496,7 +496,7 @@ export async function supplierReport(
     unallocated: string;
     payable: string;
     outstanding_bills: number;
-  }>(`SELECT ${columns} ${base} ORDER BY b.payable DESC, lower(s.name), s.id LIMIT ${limit} OFFSET ${offset}`, params);
+  }>(`SELECT ${columns} ${base} ORDER BY b.payable DESC, lower(s.display_name), s.id LIMIT ${limit} OFFSET ${offset}`, params);
   const total = Number(totalsRow.suppliers);
   return {
     items: rows.rows.map((r) => ({
@@ -745,17 +745,17 @@ function transactionsSql(q: TransactionQuery, bind: Bind): string {
   const and = (conds: string[]) => (conds.length ? `WHERE ${conds.join(' AND ')}` : '');
   if (types.has('expense')) {
     parts.push(`SELECT 'expense'::text AS type, e.id, e.expense_date AS date, e.created_at, e.invoice_reference AS reference,
-                       s.name AS entity, s.id AS entity_id, ${expenseLabelSql('e')} AS description, e.amount,
+                       s.display_name AS entity, s.id AS entity_id, ${expenseLabelSql('e')} AS description, e.amount,
                        CASE WHEN e.voided_at IS NULL THEN 'active' ELSE 'voided' END AS status, u.name AS recorded_by
                   FROM expenses e LEFT JOIN suppliers s ON s.id = e.supplier_id JOIN users u ON u.id = e.created_by
-                  ${and([...date('e.expense_date'), ...search(['e.description', 'e.invoice_reference', 's.name'])])}`);
+                  ${and([...date('e.expense_date'), ...search(['e.description', 'e.invoice_reference', 's.display_name'])])}`);
   }
   if (types.has('supplier_payment')) {
-    parts.push(`SELECT 'supplier_payment'::text AS type, p.id, p.payment_date AS date, p.created_at, p.reference, s.name AS entity,
+    parts.push(`SELECT 'supplier_payment'::text AS type, p.id, p.payment_date AS date, p.created_at, p.reference, s.display_name AS entity,
                        s.id AS entity_id, p.notes AS description, p.amount,
                        CASE WHEN p.reversed_at IS NULL THEN 'active' ELSE 'reversed' END AS status, u.name AS recorded_by
                   FROM supplier_payments p JOIN suppliers s ON s.id = p.supplier_id JOIN users u ON u.id = p.created_by
-                  ${and([...date('p.payment_date'), ...search(['p.reference', 'p.notes', 's.name'])])}`);
+                  ${and([...date('p.payment_date'), ...search(['p.reference', 'p.notes', 's.display_name'])])}`);
   }
   const customerTypes = Object.entries(CUSTOMER_TYPE_SQL)
     .filter(([, t]) => types.has(t as TransactionType))
@@ -842,13 +842,13 @@ export async function recentActivity(db: Queryable, limit = 12): Promise<Transac
   // Each branch is limited first (uses the created_at indexes), then merged.
   const rows = await db.query<TxnDbRow>(
     `SELECT * FROM (
-       (SELECT 'expense'::text AS type, e.id, e.expense_date AS date, e.created_at, e.invoice_reference AS reference, s.name AS entity,
+       (SELECT 'expense'::text AS type, e.id, e.expense_date AS date, e.created_at, e.invoice_reference AS reference, s.display_name AS entity,
                s.id AS entity_id, ${expenseLabelSql('e')} AS description, e.amount, CASE WHEN e.voided_at IS NULL THEN 'active' ELSE 'voided' END AS status,
                u.name AS recorded_by
           FROM expenses e LEFT JOIN suppliers s ON s.id = e.supplier_id JOIN users u ON u.id = e.created_by
          ORDER BY e.created_at DESC LIMIT ${l})
        UNION ALL
-       (SELECT 'supplier_payment', p.id, p.payment_date, p.created_at, p.reference, s.name, s.id, p.notes, p.amount,
+       (SELECT 'supplier_payment', p.id, p.payment_date, p.created_at, p.reference, s.display_name, s.id, p.notes, p.amount,
                CASE WHEN p.reversed_at IS NULL THEN 'active' ELSE 'reversed' END, u.name
           FROM supplier_payments p JOIN suppliers s ON s.id = p.supplier_id JOIN users u ON u.id = p.created_by
          ORDER BY p.created_at DESC LIMIT ${l})

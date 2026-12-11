@@ -200,6 +200,7 @@ Blocking items are marked **[blocker]**.
 Implemented (details: [products.md](products.md)):
 
 - [x] Migrations `0015_products`, `0016_product_search_words`, `0017_product_catalogue_hardening` (additive; upgrade from 0014 tested).
+- [x] Supplier labels for same-named businesses (0018), category specification lists (0019), product models / groups (0020); always-visible shortcut panel on wide desktops; no page shift when a dialog opens; Back after saving a form no longer reopens it. Applied to `shop_books_dev` on 2026-12-11; production pending (migrate, then deploy the API).
 - [x] Products CRUD with deactivate/reactivate, optimistic locking, idempotent create, SP > MRP confirmation (actor + time stored), unique SKU/barcode among active products.
 - [x] Categories: "Use for products" flag (default off), product counts; brands: product counts.
 - [x] Suppliers per product, preferred supplier, effective purchase price; default purchase price.

@@ -85,7 +85,7 @@ function toEffective(row: CostRow): EffectiveCost {
 async function effectiveCosts(db: Queryable, ids: string[]): Promise<EffectiveCost[]> {
   const result = await db.query<CostRow>(
     `SELECT p.id, pc.default_purchase_price,
-            pref.supplier_id AS pref_supplier_id, s.name AS pref_supplier_name, s.is_active AS pref_supplier_active,
+            pref.supplier_id AS pref_supplier_id, s.display_name AS pref_supplier_name, s.is_active AS pref_supplier_active,
             pref.purchase_price AS pref_price
        FROM products p
        LEFT JOIN product_costs pc ON pc.product_id = p.id
@@ -146,10 +146,10 @@ export async function getProductCosts(db: Queryable, productId: string): Promise
     )
   ).rows[0]!;
   const suppliers = await db.query<{ supplier_id: string; name: string; is_active: boolean; purchase_price: string | null; is_preferred: boolean }>(
-    `SELECT ps.supplier_id, s.name, s.is_active, ps.purchase_price, ps.is_preferred
+    `SELECT ps.supplier_id, s.display_name AS name, s.is_active, ps.purchase_price, ps.is_preferred
        FROM product_suppliers ps JOIN suppliers s ON s.id = ps.supplier_id
       WHERE ps.product_id = $1
-      ORDER BY ps.is_preferred DESC, lower(s.name), s.id`,
+      ORDER BY ps.is_preferred DESC, lower(s.display_name), s.id`,
     [productId],
   );
   return {
@@ -263,13 +263,13 @@ function toLink(row: LinkRow): SupplierLink {
 }
 
 const LINK_SELECT = `
-  SELECT ps.supplier_id, s.name AS supplier_name, s.phone AS supplier_phone, s.is_active AS supplier_active,
+  SELECT ps.supplier_id, s.display_name AS supplier_name, s.phone AS supplier_phone, s.is_active AS supplier_active,
          ps.supplier_product_code, ps.notes, ps.is_preferred, ps.version, ps.updated_at, ps.purchase_price
     FROM product_suppliers ps JOIN suppliers s ON s.id = ps.supplier_id`;
 
 export async function listSupplierLinks(db: Queryable, productId: string): Promise<SupplierLink[]> {
   await assertProductExists(db, productId);
-  const rows = await db.query<LinkRow>(`${LINK_SELECT} WHERE ps.product_id = $1 ORDER BY ps.is_preferred DESC, lower(s.name), s.id`, [productId]);
+  const rows = await db.query<LinkRow>(`${LINK_SELECT} WHERE ps.product_id = $1 ORDER BY ps.is_preferred DESC, lower(s.display_name), s.id`, [productId]);
   return rows.rows.map(toLink);
 }
 
@@ -329,7 +329,7 @@ export async function linkSupplier(db: Database, productId: string, input: Suppl
   return withSessionTransaction(db, actor.sessionId, async (client) => {
     const locked = await client.query(`SELECT 1 FROM products WHERE id = $1 FOR UPDATE`, [productId]);
     if (locked.rowCount === 0) throw new NotFoundError('Product not found');
-    const supplier = (await client.query<{ name: string; is_active: boolean }>(`SELECT name, is_active FROM suppliers WHERE id = $1 FOR SHARE`, [input.supplierId])).rows[0];
+    const supplier = (await client.query<{ name: string; is_active: boolean }>(`SELECT display_name AS name, is_active FROM suppliers WHERE id = $1 FOR SHARE`, [input.supplierId])).rows[0];
     if (!supplier) throw new ValidationError([{ path: 'supplierId', message: 'Choose a supplier' }]);
     if (!supplier.is_active) throw new ValidationError([{ path: 'supplierId', message: `“${supplier.name}” is archived. Choose another supplier.` }]);
     if (input.isPreferred) {

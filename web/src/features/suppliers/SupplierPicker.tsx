@@ -5,7 +5,7 @@ import { controlClass } from '@/components/ui/input';
 import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { Supplier, SupplierRef } from '@/types/api';
-import { useSuppliers } from './suppliers-api';
+import { supplierDisplayName, useSuppliers } from './suppliers-api';
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -36,7 +36,7 @@ interface SupplierPickerProps {
 
 type Option =
   | { kind: 'none' }
-  | { kind: 'supplier'; supplier: Pick<Supplier, 'id' | 'name' | 'phone' | 'isActive' | 'payable'> }
+  | { kind: 'supplier'; supplier: Pick<Supplier, 'id' | 'name' | 'displayName' | 'phone' | 'isActive' | 'payable'> }
   | { kind: 'add' };
 
 /**
@@ -81,7 +81,7 @@ export function SupplierPicker({
       onAddSupplier?.(query.trim());
       return;
     }
-    onChange(option.kind === 'none' ? null : { id: option.supplier.id, name: option.supplier.name, isActive: option.supplier.isActive });
+    onChange(option.kind === 'none' ? null : { id: option.supplier.id, name: supplierDisplayName(option.supplier), isActive: option.supplier.isActive });
     setOpen(false);
   }
 
@@ -182,7 +182,7 @@ export function SupplierPicker({
                     <>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">
-                          {option.supplier.name}
+                          {supplierDisplayName(option.supplier)}
                           {!option.supplier.isActive && <span className="text-muted-foreground"> (archived)</span>}
                         </span>
                         {option.supplier.phone && <span className="block text-xs font-normal text-muted-foreground">{option.supplier.phone}</span>}

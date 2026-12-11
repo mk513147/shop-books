@@ -140,6 +140,18 @@ export const productCreateSchema = z
   .refine(packRule, PACK_RULE_MESSAGE);
 export type ProductCreateInput = z.infer<typeof productCreateSchema>;
 
+/**
+ * Several models of one product saved together (all or nothing), e.g. a register in 140, 172 and
+ * 240 pages. Each model is a complete product of its own. They are grouped when there are two or
+ * more, or when `groupWithProductId` names an existing product to add them to (its group, created
+ * if it has none).
+ */
+export const productModelsCreateSchema = z.strictObject({
+  groupWithProductId: z.uuid('Choose a valid product').nullish().transform((v) => v ?? null),
+  products: z.array(productCreateSchema).min(1, 'Add at least one model').max(50, 'At most 50 models at a time'),
+});
+export type ProductModelsCreateInput = z.infer<typeof productModelsCreateSchema>;
+
 export const productUpdateSchema = z
   .strictObject({
     name: productFields.name.optional(),

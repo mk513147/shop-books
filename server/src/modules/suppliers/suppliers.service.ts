@@ -16,6 +16,10 @@ export interface CategoryRef {
 export interface Supplier {
   id: string;
   name: string;
+  /** Tells same-named suppliers apart (a town, what they supply); null when not needed. */
+  label: string | null;
+  /** "Name (label)", or the name alone: what every screen shows. */
+  displayName: string;
   phone: string | null;
   address: string | null;
   notes: string | null;
@@ -36,6 +40,8 @@ export interface Supplier {
 interface SupplierRow {
   id: string;
   name: string;
+  label: string | null;
+  display_name: string;
   phone: string | null;
   address: string | null;
   notes: string | null;
@@ -50,7 +56,7 @@ interface SupplierRow {
   updated_at: Date;
 }
 
-const SUPPLIER_COLUMNS = `s.id, s.name, s.phone, s.address, s.notes, s.is_active, s.version, s.created_at, s.updated_at,
+const SUPPLIER_COLUMNS = `s.id, s.name, s.label, s.display_name, s.phone, s.address, s.notes, s.is_active, s.version, s.created_at, s.updated_at,
   COALESCE((SELECT json_agg(json_build_object('id', c.id, 'name', c.name, 'isActive', c.is_active) ORDER BY lower(c.name))
               FROM supplier_categories sc JOIN expense_categories c ON c.id = sc.category_id
              WHERE sc.supplier_id = s.id), '[]'::json) AS categories,
@@ -65,6 +71,8 @@ function toSupplier(row: SupplierRow): Supplier {
   return {
     id: row.id,
     name: row.name,
+    label: row.label,
+    displayName: row.display_name,
     phone: row.phone,
     address: row.address,
     notes: row.notes,
@@ -80,18 +88,29 @@ function toSupplier(row: SupplierRow): Supplier {
   };
 }
 
-type Details = Pick<SupplierRow, 'name' | 'phone' | 'address' | 'notes' | 'is_active'>;
+type Details = Pick<SupplierRow, 'name' | 'label' | 'phone' | 'address' | 'notes' | 'is_active'>;
 
 function snapshot(row: Details): AuditSnapshot {
-  return { name: row.name, phone: row.phone, address: row.address, notes: row.notes, isActive: row.is_active };
+  return { name: row.name, label: row.label, phone: row.phone, address: row.address, notes: row.notes, isActive: row.is_active };
 }
 
 function nameTaken(err: unknown): boolean {
   const e = err as { code?: string; constraint?: string };
-  return e.code === '23505' && e.constraint === 'suppliers_active_name_unique';
+  return e.code === '23505' && e.constraint === 'suppliers_active_name_label_unique';
 }
 
-const NAME_TAKEN = () => new AppError(409, 'SUPPLIER_NAME_TAKEN', 'An active supplier with this name already exists');
+/**
+ * Two active suppliers may share a name only when their labels differ. The message says what to do
+ * (the web form shows it under the label field).
+ */
+const NAME_TAKEN = (label: string | null) =>
+  new AppError(
+    409,
+    'SUPPLIER_NAME_TAKEN',
+    label
+      ? 'An active supplier with this name and label already exists. Use a different label to tell them apart.'
+      : 'An active supplier with this name already exists. If this is a different business, add a label (for example the town or what they supply) to tell them apart.',
+  );
 
 async function selectSupplier(client: Queryable, id: string, lock = false): Promise<SupplierRow> {
   const result = await client.query<SupplierRow>(
@@ -123,7 +142,7 @@ export async function listSuppliers(db: Queryable, query: SupplierListQuery): Pr
   let prefixOrder = '';
   if (query.q) {
     const pattern = bind(containsPattern(query.q));
-    where.push(`(s.name ILIKE ${pattern} ESCAPE '\\' OR s.phone ILIKE ${pattern} ESCAPE '\\')`);
+    where.push(`(s.display_name ILIKE ${pattern} ESCAPE '\\' OR s.phone ILIKE ${pattern} ESCAPE '\\')`);
     // Names that start with the search text come first.
     prefixOrder = `(lower(s.name) LIKE ${bind(`${query.q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`)} ESCAPE '\\') DESC,`;
   }
@@ -136,7 +155,7 @@ export async function listSuppliers(db: Queryable, query: SupplierListQuery): Pr
   const offset = bind((query.page - 1) * query.pageSize);
   const rows = await db.query<SupplierRow>(
     `SELECT ${SUPPLIER_COLUMNS} FROM suppliers s ${whereSql}
-      ORDER BY s.is_active DESC, ${prefixOrder} lower(s.name), s.id
+      ORDER BY s.is_active DESC, ${prefixOrder} lower(s.display_name), s.id
       LIMIT ${limit} OFFSET ${offset}`,
     params,
   );
@@ -260,11 +279,11 @@ async function unlink(client: pg.PoolClient, supplierId: string, category: Categ
   });
 }
 
-async function withNameCheck<T>(work: () => Promise<T>): Promise<T> {
+async function withNameCheck<T>(work: () => Promise<T>, label: () => string | null): Promise<T> {
   try {
     return await work();
   } catch (err) {
-    if (nameTaken(err)) throw NAME_TAKEN();
+    if (nameTaken(err)) throw NAME_TAKEN(label());
     throw err;
   }
 }
@@ -275,9 +294,9 @@ export async function createSupplier(db: Database, input: SupplierCreateInput, a
       const categories = await loadCategories(client, input.categoryIds);
       const brands = await loadBrands(client, input.brandIds);
       const inserted = await client.query<{ id: string }>(
-        `INSERT INTO suppliers (name, phone, address, notes, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`,
-        [input.name, input.phone, input.address, input.notes, actor.userId],
+        `INSERT INTO suppliers (name, label, phone, address, notes, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id`,
+        [input.name, input.label, input.phone, input.address, input.notes, actor.userId],
       );
       const id = inserted.rows[0]!.id;
       await recordFinancialAudit(client, {
@@ -292,6 +311,7 @@ export async function createSupplier(db: Database, input: SupplierCreateInput, a
       for (const brand of brands.values()) await linkBrand(client, id, brand, actor);
       return toSupplier(await selectSupplier(client, id));
     }),
+    () => input.label,
   );
 }
 
@@ -349,6 +369,7 @@ export async function updateSupplier(
   expectedVersion: number,
   actor: Actor,
 ): Promise<Supplier> {
+  let nextLabel: string | null = null;
   return withNameCheck(() =>
     withSessionTransaction(db, actor.sessionId, async (client) => {
       const before = await selectSupplier(client, id, true);
@@ -356,11 +377,13 @@ export async function updateSupplier(
 
       const next: Details = {
         name: changes.name ?? before.name,
+        label: changes.label === undefined ? before.label : changes.label,
         phone: changes.phone === undefined ? before.phone : changes.phone,
         address: changes.address === undefined ? before.address : changes.address,
         notes: changes.notes === undefined ? before.notes : changes.notes,
         is_active: changes.isActive ?? before.is_active,
       };
+      nextLabel = next.label;
       const beforeSnap = snapshot(before);
       const afterSnap = snapshot(next);
       const detailsChanged = JSON.stringify(beforeSnap) !== JSON.stringify(afterSnap);
@@ -381,13 +404,13 @@ export async function updateSupplier(
 
       const linksChanged = toAdd.length + toRemove.length + brandsToAdd.length + brandsToRemove.length > 0;
       if (!detailsChanged && !linksChanged) return toSupplier(before);
-      if (before.is_active !== next.is_active) await assertNotPreferredSupplier(client, id, before.name, next.is_active);
+      if (before.is_active !== next.is_active) await assertNotPreferredSupplier(client, id, before.display_name, next.is_active);
 
       await client.query(
-        `UPDATE suppliers SET name = $2, phone = $3, address = $4, notes = $5, is_active = $6,
-                updated_by = $7, version = version + 1
+        `UPDATE suppliers SET name = $2, label = $3, phone = $4, address = $5, notes = $6, is_active = $7,
+                updated_by = $8, version = version + 1
           WHERE id = $1`,
-        [id, next.name, next.phone, next.address, next.notes, next.is_active, actor.userId],
+        [id, next.name, next.label, next.phone, next.address, next.notes, next.is_active, actor.userId],
       );
       if (detailsChanged) {
         await recordFinancialAudit(client, {
@@ -405,6 +428,7 @@ export async function updateSupplier(
       for (const brand of addedBrands.values()) await linkBrand(client, id, brand, actor);
       return toSupplier(await selectSupplier(client, id));
     }),
+    () => nextLabel,
   );
 }
 

@@ -90,7 +90,7 @@ interface PaymentRow {
 }
 
 const SELECT_PAYMENT = `
-  SELECT p.id, p.supplier_id, s.name AS supplier_name, s.is_active AS supplier_active, p.payment_date, p.amount,
+  SELECT p.id, p.supplier_id, s.display_name AS supplier_name, s.is_active AS supplier_active, p.payment_date, p.amount,
          al.allocated, (p.amount - al.allocated)::numeric(14,2) AS unallocated,
          p.payment_mode, p.reference, p.notes, p.version, p.created_at, p.updated_at, p.reversed_at, p.reversal_reason,
          cu.id AS created_by_id, cu.name AS created_by_name, uu.id AS updated_by_id, uu.name AS updated_by_name,
@@ -592,7 +592,7 @@ export async function listPayments(db: Queryable, query: PaymentListQuery): Prom
   if (query.to) where.push(`p.payment_date <= ${bind(query.to)}::date`);
   if (query.q) {
     const pattern = bind(containsPattern(query.q));
-    where.push(`(p.reference ILIKE ${pattern} ESCAPE '\\' OR p.notes ILIKE ${pattern} ESCAPE '\\' OR s.name ILIKE ${pattern} ESCAPE '\\')`);
+    where.push(`(p.reference ILIKE ${pattern} ESCAPE '\\' OR p.notes ILIKE ${pattern} ESCAPE '\\' OR s.display_name ILIKE ${pattern} ESCAPE '\\')`);
   }
   if (query.allocation === 'unallocated') where.push('al.allocated = 0');
   if (query.allocation === 'partial') where.push('al.allocated > 0 AND al.allocated < p.amount');

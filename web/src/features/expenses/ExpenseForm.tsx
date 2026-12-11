@@ -22,6 +22,7 @@ import { requestPersistentStorage, useAttachmentQueue } from '@/features/documen
 import { useAttachmentDrafts } from '@/features/documents/queue/drafts';
 import { billAttachmentsEnabled } from '@/features/documents/attachments-feature';
 import { SupplierFormDialog } from '@/features/suppliers/SupplierForm';
+import { supplierDisplayName } from '@/features/suppliers/suppliers-api';
 import { SupplierPicker } from '@/features/suppliers/SupplierPicker';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { todayInKolkata } from '@/lib/dates';
@@ -1319,7 +1320,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
           if (brand && created.brands.some((b) => b.id === brand.id)) {
             const option: BrandSupplierOption = {
               id: created.id,
-              name: created.name,
+              name: supplierDisplayName(created),
               phone: created.phone,
               isActive: created.isActive,
               categories: created.categories,
@@ -1327,7 +1328,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
             setBrandSuppliers((list) => [...(list ?? []).filter((s) => s.id !== created.id), option]);
             void queryClient.invalidateQueries({ queryKey: ['brands', 'suppliers', brand.id] });
           }
-          void selectSupplier(toSupplierRef(created), created);
+          void selectSupplier(toSupplierRef({ ...created, name: supplierDisplayName(created) }), created);
         }}
       />
     </>

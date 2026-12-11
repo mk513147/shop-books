@@ -229,6 +229,10 @@
     /* Open digits and a friendlier "a"; numbers line up where it matters via .figure. */
     font-feature-settings: 'cv11', 'ss01';
     text-rendering: optimizeLegibility;
+    /* The page stops scrolling while a dialog is open (below). Keep the scrollbar's space reserved
+       so the page never shifts sideways when a dialog opens or closes (phones use overlay
+       scrollbars, so this changes nothing there). */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;

@@ -122,7 +122,7 @@ Code: `server/src/modules/suppliers/`, `server/src/modules/idempotency/`, `web/s
 | `GET /suppliers/:id/history` | audit history (create/update/archive/reactivate/link_category/unlink_category/import) |
 
 **Rules.**
-- Names are trimmed with runs of spaces collapsed; unique ignoring case among **active** suppliers (`suppliers_active_name_unique`). Phone: digits, spaces, `+ - ( )`, 6–20 characters. Address ≤ 300, notes ≤ 1000.
+- Names are trimmed with runs of spaces collapsed; unique ignoring case among **active** suppliers together with the optional **label** (`suppliers_active_name_label_unique`, 0018: two businesses with the same name are told apart by a label such as the town; shown as "Name (label)"). Phone: digits, spaces, `+ - ( )`, 6–20 characters. Address ≤ 300, notes ≤ 1000.
 - Suppliers are never deleted (archive instead; expenses reference them with `ON DELETE RESTRICT`). Archived suppliers cannot be chosen for new expenses or newly linked to categories; existing expenses keep them, including when other fields are edited.
 - Every change to a link (add/remove) bumps the supplier's `version`, so a supplier edit form opened earlier gets 409 instead of silently dropping a link added meanwhile.
 - **Categories stay global.** A link only orders suggestions; it never restricts which category an expense may use, and removing a link never touches expenses. Archived categories cannot be newly linked; existing links to a later-archived category remain (shown as archived, removable).

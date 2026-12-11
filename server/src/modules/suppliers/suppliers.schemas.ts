@@ -6,6 +6,14 @@ const nameSchema = z
   .transform((v) => v.trim().replace(/\s+/g, ' '))
   .pipe(z.string().min(1, 'Name is required').max(120, 'Name must be at most 120 characters'));
 
+/** Optional short tag that tells same-named suppliers apart; single spaces (the database requires it). */
+const labelSchema = z
+  .string()
+  .transform((v) => v.trim().replace(/\s+/g, ' '))
+  .pipe(z.string().max(60, 'Label must be at most 60 characters'))
+  .nullish()
+  .transform((v) => (v ? v : null));
+
 /** Optional text: trimmed; empty or missing becomes null. */
 const optionalText = (max: number, label: string) =>
   z
@@ -35,6 +43,7 @@ const brandIdsSchema = z
 
 const detailFields = {
   name: nameSchema,
+  label: labelSchema,
   phone: phoneSchema,
   address: optionalText(300, 'Address'),
   notes: optionalText(1000, 'Notes'),
@@ -54,6 +63,7 @@ export type SupplierCreateInput = z.infer<typeof supplierCreateSchema>;
 export const supplierUpdateSchema = z
   .strictObject({
     name: nameSchema.optional(),
+    label: labelSchema.optional(),
     phone: phoneSchema.optional(),
     address: optionalText(300, 'Address').optional(),
     notes: optionalText(1000, 'Notes').optional(),

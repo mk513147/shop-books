@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Page, PageHeader } from '@/components/layout/PageHeader';
 import { ErrorState, LoadingState } from '@/components/states';
 import { useToast } from '@/components/ui/toast';
 import { ProductForm } from '@/features/products/ProductForm';
-import { forgetPurchasePrices, useCreateProduct, useProduct, useProductCosts, useSetDefaultCost, useUpdateProduct } from '@/features/products/products-api';
+import {
+  forgetPurchasePrices,
+  useCreateProduct,
+  useCreateProductModels,
+  useProduct,
+  useProductCosts,
+  useSetDefaultCost,
+  useUpdateProduct,
+} from '@/features/products/products-api';
 import { productTitle } from '@/features/products/product-display';
 import { newIdempotencyKey } from '@/lib/ids';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,21 +21,47 @@ export function NewProductPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const create = useCreateProduct();
+  const createModels = useCreateProductModels();
+  // "Add another model" of an existing product: /products/new?modelOf=<id>.
+  const [params] = useSearchParams();
+  const modelOf = params.get('modelOf');
+  const template = useProduct(modelOf ?? '', modelOf !== null);
   // One key per opened form: every retry of this form is the same request to the server.
   const [idempotencyKey] = useState(newIdempotencyKey);
+  if (modelOf && template.isPending) return <LoadingState label="Loading product…" skeleton="detail" />;
+  if (modelOf && template.isError) return <ErrorState title="Could not load the product to add a model to" error={template.error} />;
+  const base = modelOf ? template.data : undefined;
   return (
     <Page width="medium">
-      <PageHeader title="Add product" back={{ to: '/products', label: 'Products' }} />
+      <PageHeader
+        title={base ? `Add a model of ${productTitle(base)}` : 'Add product'}
+        back={base ? { to: `/products/${base.id}`, label: 'Product' } : { to: '/products', label: 'Products' }}
+      />
       <ProductForm
-        submitLabel="Save product"
-        cancelTo="/products"
+        template={base}
+        submitLabel={base ? 'Save model' : 'Save product'}
+        cancelTo={base ? `/products/${base.id}` : '/products'}
+        onSubmitModels={async (results, confirmations) => {
+          const created = await createModels.mutateAsync({
+            groupWithProductId: base?.id ?? null,
+            products: results.map(({ input, purchasePrice }) => ({ ...input, confirmations, ...(purchasePrice !== undefined ? { defaultPurchasePrice: purchasePrice } : {}) })),
+            idempotencyKey,
+          });
+          const first = created[0]!;
+          toast({
+            title: created.length === 1 ? (base ? 'Model added' : 'Product added') : `${created.length} models added`,
+            description: productTitle(first),
+            tone: 'success',
+          });
+          navigate(`/products/${first.id}`, { replace: true });
+        }}
         onSubmit={async ({ input, purchasePrice }, confirmations) => {
           const product = await create.mutateAsync({
             input: { ...input, confirmations, ...(purchasePrice !== undefined ? { defaultPurchasePrice: purchasePrice } : {}) },
             idempotencyKey,
           });
           toast({ title: 'Product added', description: productTitle(product), tone: 'success' });
-          navigate(`/products/${product.id}`);
+          navigate(`/products/${product.id}`, { replace: true });
         }}
       />
     </Page>
@@ -85,7 +119,7 @@ export function EditProductPage() {
           }
           forgetPurchasePrices(queryClient);
           toast({ title: 'Product updated', description: productTitle(saved), tone: 'success' });
-          navigate(`/products/${saved.id}`);
+          navigate(`/products/${saved.id}`, { replace: true });
         }}
       />
     </Page>

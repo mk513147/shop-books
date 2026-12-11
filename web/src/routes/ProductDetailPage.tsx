@@ -13,7 +13,9 @@ import { useToast } from '@/components/ui/toast';
 import { AuditHistory } from '@/features/audit/AuditHistory';
 import { useAuth } from '@/features/auth/auth-context';
 import { PurchasePriceValue, specSummary, UNIT_LABELS } from '@/features/products/product-display';
+import { ProductModelsCard } from '@/features/products/ProductModelsCard';
 import { ProductSuppliersCard } from '@/features/products/ProductSuppliersCard';
+import { useCategories } from '@/features/categories/categories-api';
 import { PRODUCT_COSTS_ROOT, useProduct, useProductCostHistory, useProductCosts, useProductHistory, useSetDefaultCost, useUpdateProduct } from '@/features/products/products-api';
 import { useHidePricesOnError, usePurchasePriceReveal } from '@/features/products/usePurchasePriceReveal';
 import { ApiError } from '@/lib/api-client';
@@ -70,12 +72,19 @@ export function ProductDetailPage() {
   const reveal = usePurchasePriceReveal(id);
   const costs = useProductCosts(id, canSeeCosts && reveal.revealed);
   useHidePricesOnError(costs.error, reveal.hide);
+  const categories = useCategories('all');
 
   if (product.isPending) return <LoadingState label="Loading product…" skeleton="detail" />;
   if (product.isError) return <ErrorState title="Could not load this product" error={product.error} />;
   const p = product.data;
-  const specs = specSummary(p);
-  const details = Object.entries(p.attributes);
+  // The details themselves are listed below with their names; the summary shows only the built-in ones.
+  const specs = specSummary({ ...p, attributes: undefined });
+  // Detail names and units from the category's specification list, when it has one.
+  const specList = categories.data?.find((c) => c.id === p.category.id)?.productSpecs ?? [];
+  const details = Object.entries(p.attributes).map(([k, v]) => {
+    const field = specList.find((f) => f.key === k);
+    return { key: k, label: field?.label ?? k.replace(/_/g, ' '), value: field?.unit ? `${String(v)} ${field.unit}` : String(v), known: field !== undefined };
+  });
 
   return (
     <Page width="medium">
@@ -184,10 +193,10 @@ export function ProductDetailPage() {
                   <dd>{specs}</dd>
                 </>
               )}
-              {details.map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="capitalize text-muted-foreground">{k.replace(/_/g, ' ')}</dt>
-                  <dd>{String(v)}</dd>
+              {details.map((d) => (
+                <div key={d.key} className="contents">
+                  <dt className={d.known ? 'text-muted-foreground' : 'capitalize text-muted-foreground'}>{d.label}</dt>
+                  <dd>{d.value}</dd>
                 </div>
               ))}
               <dt className="text-muted-foreground">SKU</dt>
@@ -208,6 +217,8 @@ export function ProductDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <ProductModelsCard product={p} />
 
       <ProductSuppliersCard
         productId={p.id}

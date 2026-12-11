@@ -165,13 +165,13 @@ export interface BrandSupplier {
 export async function listBrandSuppliers(db: Queryable, brandId: string): Promise<{ brand: BrandRef; suppliers: BrandSupplier[] }> {
   const brand = await selectBrand(db, brandId);
   const result = await db.query<{ id: string; name: string; phone: string | null; is_active: boolean; categories: BrandRef[] }>(
-    `SELECT s.id, s.name, s.phone, s.is_active,
+    `SELECT s.id, s.display_name AS name, s.phone, s.is_active,
             COALESCE((SELECT json_agg(json_build_object('id', c.id, 'name', c.name, 'isActive', c.is_active) ORDER BY lower(c.name))
                         FROM supplier_categories sc JOIN expense_categories c ON c.id = sc.category_id
                        WHERE sc.supplier_id = s.id AND c.is_active), '[]'::json) AS categories
        FROM supplier_brands sb JOIN suppliers s ON s.id = sb.supplier_id
       WHERE sb.brand_id = $1 AND s.is_active
-      ORDER BY lower(s.name), s.id`,
+      ORDER BY lower(s.display_name), s.id`,
     [brandId],
   );
   return {

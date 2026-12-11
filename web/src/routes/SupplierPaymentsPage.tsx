@@ -12,7 +12,7 @@ import { Select } from '@/components/ui/select';
 import { ExportButton } from '@/features/exports/ExportButton';
 import { PAYMENT_MODE_LABELS } from '@/features/expenses/expenses-api';
 import { useSupplierPayments } from '@/features/supplierPayments/payments-api';
-import { useSupplier } from '@/features/suppliers/suppliers-api';
+import { supplierDisplayName, useSupplier } from '@/features/suppliers/suppliers-api';
 import { formatDate } from '@/lib/dates';
 import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -74,7 +74,7 @@ export function SupplierPaymentsPage() {
       {supplierId && (
         <p className="flex items-center text-sm">
           <span className="inline-flex min-w-0 items-center rounded-full bg-primary-soft py-1 pl-3 pr-1 font-medium text-primary-soft-foreground ring-1 ring-inset ring-primary/15">
-            <span className="truncate">Supplier: {supplier.data?.name ?? '…'}</span>
+            <span className="truncate">Supplier: {supplier.data ? supplierDisplayName(supplier.data) : '…'}</span>
             <button
               type="button"
               className="ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

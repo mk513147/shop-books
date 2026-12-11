@@ -4,6 +4,7 @@ import type { Database } from '../../database/connection.js';
 import { getActor } from '../../middleware/auth.js';
 import { NotFoundError } from '../../utils/errors.js';
 import { createCategory, listCategories, updateCategory } from './categories.service.js';
+import { productSpecsSchema } from './productSpecs.js';
 
 const nameSchema = z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters');
 // Empty string clears the description.
@@ -14,7 +15,12 @@ const descriptionSchema = z
   .nullable()
   .transform((v) => (v ? v : null));
 
-const createSchema = z.strictObject({ name: nameSchema, description: descriptionSchema.optional(), isProductUsable: z.boolean().optional() });
+const createSchema = z.strictObject({
+  name: nameSchema,
+  description: descriptionSchema.optional(),
+  isProductUsable: z.boolean().optional(),
+  productSpecs: productSpecsSchema.optional(),
+});
 
 const updateSchema = z
   .strictObject({
@@ -22,6 +28,8 @@ const updateSchema = z
     description: descriptionSchema.optional(),
     isActive: z.boolean().optional(),
     isProductUsable: z.boolean().optional(),
+    /** When sent: the complete specification list (empty = general fields). */
+    productSpecs: productSpecsSchema.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 
@@ -50,7 +58,7 @@ export function createCategoriesRouter({ db }: { db: Database }): Router {
     const body = createSchema.parse(req.body);
     const category = await createCategory(
       db,
-      { name: body.name, description: body.description ?? null, isProductUsable: body.isProductUsable },
+      { name: body.name, description: body.description ?? null, isProductUsable: body.isProductUsable, productSpecs: body.productSpecs },
       getActor(res),
     );
     res.status(201).json({ category });

@@ -11,7 +11,7 @@ import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { useBrands } from '@/features/brands/brands-api';
 import { useCategories } from '@/features/categories/categories-api';
-import { PurchasePriceValue, specSummary, unitSummary } from '@/features/products/product-display';
+import { productTitle, PurchasePriceValue, specSummary, unitSummary } from '@/features/products/product-display';
 import { usePagePurchasePrices, useProducts, useDebouncedValue } from '@/features/products/products-api';
 import { useHidePricesOnError, usePurchasePriceReveal } from '@/features/products/usePurchasePriceReveal';
 import { formatInr } from '@/lib/money';
@@ -78,6 +78,10 @@ export function ProductsPage() {
   const productCategories = useMemo(() => (categories.data ?? []).filter((c) => c.isProductUsable || c.productCount > 0), [categories.data]);
 
   const items = list.data?.items ?? [];
+  // Models of one product listed next to each other are shown as one block: the name once, then
+  // one line per model.
+  const sameGroup = (i: number) => i > 0 && Boolean(items[i]!.groupId) && items[i]!.groupId === items[i - 1]!.groupId;
+  const startsGroup = (i: number) => !sameGroup(i) && i + 1 < items.length && sameGroup(i + 1);
   const ids = items.map((p) => p.id);
   // Prices hide again whenever the visible set of products changes.
   const signature = `${params.toString()}|${ids.join(',')}`;
@@ -216,15 +220,20 @@ export function ProductsPage() {
       {list.isSuccess && items.length > 0 && (
         <>
           <ul className={cn('space-y-2 md:hidden', list.isPlaceholderData && 'opacity-70')}>
-            {items.map((p) => (
-              <li key={p.id}>
-                <Link to={`/products/${p.id}`} className={cn('list-card', !p.isActive && 'opacity-80')}>
+            {items.map((p, i) => (
+              <li key={p.id} className={cn(sameGroup(i) && '-mt-1 pl-4')}>
+                <Link to={`/products/${p.id}`} className={cn('list-card', !p.isActive && 'opacity-80', sameGroup(i) && 'border-l-4 border-l-primary/30')}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="break-words font-semibold">
-                        {p.brand && <span className="text-muted-foreground">{p.brand.name} </span>}
-                        {p.name}
-                      </p>
+                      {sameGroup(i) ? (
+                        <p className="sr-only">{productTitle(p)}</p>
+                      ) : (
+                        <p className="break-words font-semibold">
+                          {p.brand && <span className="text-muted-foreground">{p.brand.name} </span>}
+                          {p.name}
+                          {startsGroup(i) && <Badge className="ml-2">{p.groupSize} models</Badge>}
+                        </p>
+                      )}
                       <p className="text-sm text-muted-foreground">{[specSummary(p), unitSummary(p)].filter(Boolean).join(' · ') || p.category.name}</p>
                       {!p.isActive && <Badge className="mt-1">Deactivated</Badge>}
                     </div>
@@ -264,13 +273,28 @@ export function ProductsPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((p) => (
-                  <tr key={p.id} className={cn('cursor-pointer', !p.isActive && 'text-muted-foreground')} onClick={() => navigate(`/products/${p.id}`)}>
-                    <td className="px-4 py-3">
+                {items.map((p, i) => (
+                  <tr
+                    key={p.id}
+                    className={cn('cursor-pointer', !p.isActive && 'text-muted-foreground', sameGroup(i) && 'border-t-0 [&>td]:border-t-0')}
+                    data-group-continues={sameGroup(i) || undefined}
+                    onClick={() => navigate(`/products/${p.id}`)}
+                  >
+                    <td className={cn('px-4 py-3', sameGroup(i) && 'pl-9')}>
                       <Link to={`/products/${p.id}`} className="font-semibold text-foreground hover:underline" onClick={(e) => e.stopPropagation()}>
-                        {p.brand && <span className="font-normal text-muted-foreground">{p.brand.name} </span>}
-                        {p.name}
+                        {sameGroup(i) ? (
+                          <>
+                            <span className="sr-only">{productTitle(p)}, </span>
+                            <span className="font-normal text-muted-foreground">↳ model</span>
+                          </>
+                        ) : (
+                          <>
+                            {p.brand && <span className="font-normal text-muted-foreground">{p.brand.name} </span>}
+                            {p.name}
+                          </>
+                        )}
                       </Link>
+                      {startsGroup(i) && <Badge className="ml-2">{p.groupSize} models</Badge>}
                       {!p.isActive && <Badge className="ml-2">Deactivated</Badge>}
                       {(p.sku || p.barcode) && <p className="text-xs text-muted-foreground">{[p.sku, p.barcode].filter(Boolean).join(' · ')}</p>}
                     </td>

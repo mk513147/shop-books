@@ -14,7 +14,7 @@ import { Select } from '@/components/ui/select';
 import { useBrands } from '@/features/brands/brands-api';
 import { useCategories } from '@/features/categories/categories-api';
 import { PAYMENT_MODE_LABELS, PAYMENT_MODES, useExpenseList, useRecorders } from '@/features/expenses/expenses-api';
-import { useSuppliers } from '@/features/suppliers/suppliers-api';
+import { supplierDisplayName, useSuppliers } from '@/features/suppliers/suppliers-api';
 import { formatDate } from '@/lib/dates';
 import { formatInr, MONEY_INPUT } from '@/lib/money';
 import { categorySummary, cn, expenseLabel } from '@/lib/utils';
@@ -73,7 +73,7 @@ function FilterForm({ formId, initial, onApply }: { formId: string; initial: Fil
           <option value="">All suppliers</option>
           {suppliers.data?.items.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name}
+              {supplierDisplayName(s)}
               {s.isActive ? '' : ' (archived)'}
             </option>
           ))}

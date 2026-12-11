@@ -19,6 +19,8 @@ function supplier(id: string, name: string, payable: string, isActive = true): S
     version: 1,
     categories: [],
     brands: [],
+    label: null,
+    displayName: name,
     expenseCount: 1,
     payable,
     unallocated: '0.00',

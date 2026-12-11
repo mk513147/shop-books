@@ -3,6 +3,7 @@ import type { Actor } from '../../middleware/auth.js';
 import { AppError, NotFoundError } from '../../utils/errors.js';
 import { recordFinancialAudit, type AuditSnapshot } from '../audit/financialAudit.js';
 import { withSessionTransaction } from '../auth/sessionTransaction.js';
+import type { ProductSpecField } from './productSpecs.js';
 
 export type CategoryStatus = 'active' | 'archived' | 'all';
 
@@ -13,6 +14,8 @@ export interface Category {
   isActive: boolean;
   /** Offered in the product form (migration 0015). Expense and customer-due pickers ignore it. */
   isProductUsable: boolean;
+  /** Specifications asked for on this category's products (migration 0019); empty = general fields. */
+  productSpecs: ProductSpecField[];
   expenseCount: number;
   productCount: number;
   createdAt: string;
@@ -25,13 +28,14 @@ interface CategoryRow {
   description: string | null;
   is_active: boolean;
   is_product_usable: boolean;
+  product_specs: ProductSpecField[];
   expense_count: number;
   product_count: number;
   created_at: Date;
   updated_at: Date;
 }
 
-const CATEGORY_COLUMNS = `c.id, c.name, c.description, c.is_active, c.is_product_usable, c.created_at, c.updated_at,
+const CATEGORY_COLUMNS = `c.id, c.name, c.description, c.is_active, c.is_product_usable, c.product_specs, c.created_at, c.updated_at,
   (SELECT count(*)::int FROM expense_category_links l WHERE l.category_id = c.id) AS expense_count,
   (SELECT count(*)::int FROM products p WHERE p.category_id = c.id) AS product_count`;
 
@@ -42,6 +46,7 @@ function toCategory(row: CategoryRow): Category {
     description: row.description,
     isActive: row.is_active,
     isProductUsable: row.is_product_usable,
+    productSpecs: row.product_specs,
     expenseCount: row.expense_count,
     productCount: row.product_count,
     createdAt: row.created_at.toISOString(),
@@ -49,8 +54,22 @@ function toCategory(row: CategoryRow): Category {
   };
 }
 
-function snapshot(row: Pick<CategoryRow, 'name' | 'description' | 'is_active' | 'is_product_usable'>): AuditSnapshot {
-  return { name: row.name, description: row.description, isActive: row.is_active, isProductUsable: row.is_product_usable };
+function snapshot(row: Pick<CategoryRow, 'name' | 'description' | 'is_active' | 'is_product_usable' | 'product_specs'>): AuditSnapshot {
+  return {
+    name: row.name,
+    description: row.description,
+    isActive: row.is_active,
+    isProductUsable: row.is_product_usable,
+    // Recorded only once a list exists, so older history entries compare equal.
+    ...(row.product_specs.length ? { productSpecs: specSummary(row.product_specs) } : {}),
+  };
+}
+
+/** "Size, Pages (number), Ink colour [varies]" — readable in the history. */
+function specSummary(specs: ProductSpecField[]): string {
+  return specs
+    .map((f) => `${f.label}${f.unit ? ` (${f.unit})` : ''}${f.varies ? ' [varies]' : ''}${f.options.length ? `: ${f.options.join(' / ')}` : ''}`)
+    .join('; ');
 }
 
 function nameTaken(err: unknown): boolean {
@@ -85,15 +104,15 @@ async function selectCategory(client: Queryable, id: string, lock = false): Prom
 
 export async function createCategory(
   db: Database,
-  input: { name: string; description: string | null; isProductUsable?: boolean | undefined },
+  input: { name: string; description: string | null; isProductUsable?: boolean | undefined; productSpecs?: ProductSpecField[] | undefined },
   actor: Actor,
 ): Promise<Category> {
   try {
     return await withSessionTransaction(db, actor.sessionId, async (client) => {
       const inserted = await client.query<{ id: string }>(
-        `INSERT INTO expense_categories (name, description, is_product_usable, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $4) RETURNING id`,
-        [input.name, input.description, input.isProductUsable ?? false, actor.userId],
+        `INSERT INTO expense_categories (name, description, is_product_usable, product_specs, created_by, updated_by)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $5) RETURNING id`,
+        [input.name, input.description, input.isProductUsable ?? false, JSON.stringify(input.productSpecs ?? []), actor.userId],
       );
       const row = await selectCategory(client, inserted.rows[0]!.id);
       await recordFinancialAudit(client, {
@@ -124,6 +143,7 @@ export async function updateCategory(
     description?: string | null | undefined;
     isActive?: boolean | undefined;
     isProductUsable?: boolean | undefined;
+    productSpecs?: ProductSpecField[] | undefined;
   },
   actor: Actor,
 ): Promise<Category> {
@@ -135,14 +155,17 @@ export async function updateCategory(
         description: changes.description === undefined ? before.description : changes.description,
         is_active: changes.isActive ?? before.is_active,
         is_product_usable: changes.isProductUsable ?? before.is_product_usable,
+        product_specs: changes.productSpecs ?? before.product_specs,
       };
       const beforeSnap = snapshot(before);
       const afterSnap = snapshot(next);
-      if (JSON.stringify(beforeSnap) === JSON.stringify(afterSnap)) return toCategory(before);
+      const specsChanged = JSON.stringify(next.product_specs) !== JSON.stringify(before.product_specs);
+      if (JSON.stringify(beforeSnap) === JSON.stringify(afterSnap) && !specsChanged) return toCategory(before);
 
       await client.query(
-        `UPDATE expense_categories SET name = $2, description = $3, is_active = $4, is_product_usable = $5, updated_by = $6 WHERE id = $1`,
-        [id, next.name, next.description, next.is_active, next.is_product_usable, actor.userId],
+        `UPDATE expense_categories SET name = $2, description = $3, is_active = $4, is_product_usable = $5, product_specs = $6::jsonb, updated_by = $7
+          WHERE id = $1`,
+        [id, next.name, next.description, next.is_active, next.is_product_usable, JSON.stringify(next.product_specs), actor.userId],
       );
       const action =
         before.is_active === next.is_active ? 'update' : next.is_active ? 'reactivate' : 'archive';

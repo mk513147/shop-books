@@ -61,10 +61,30 @@ export interface Category {
   isActive: boolean;
   /** Offered in the product form (expense and customer-due pickers ignore it). */
   isProductUsable: boolean;
+  /**
+   * Specifications asked for on this category's products; empty = the general fields. Optional:
+   * a server from before this list existed does not send it.
+   */
+  productSpecs?: ProductSpecField[];
   expenseCount: number;
   productCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * One specification of a category's products. Keys "size", "page_count", "gsm" and "binding" are
+ * the product's own fields; any other key is stored in the product's attributes.
+ */
+export interface ProductSpecField {
+  key: string;
+  label: string;
+  type: 'text' | 'number';
+  unit: string | null;
+  /** Suggestions while typing (free text is always allowed). */
+  options: string[];
+  /** Pre-ticked as "differs between models" when adding several models at once. */
+  varies: boolean;
 }
 
 export interface SupplierRef {
@@ -95,6 +115,10 @@ export interface Brand {
 export interface Supplier {
   id: string;
   name: string;
+  /** Tells same-named suppliers apart (a town, what they supply); null when not needed. */
+  label: string | null;
+  /** "Name (label)", or the name alone: show this wherever a supplier is named. */
+  displayName: string;
   phone: string | null;
   address: string | null;
   notes: string | null;
@@ -114,6 +138,7 @@ export interface Supplier {
 
 export interface SupplierInput {
   name: string;
+  label?: string | null;
   phone: string | null;
   address: string | null;
   notes: string | null;
@@ -534,6 +559,10 @@ export interface Product {
   sellingPrice: string;
   spAboveMrpConfirmation: { at: string; by: PersonRef } | null;
   supplierCount: number;
+  /** Models of one product share a group; null (or absent from an older server) when on its own. */
+  groupId?: string | null;
+  /** Products in the group (active or not); 0 without a group. */
+  groupSize?: number;
   isActive: boolean;
   version: number;
   createdAt: string;

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Package } from 'lucide-react';
+import { ListChecks, Package } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useCategories, useCreateCategory, useUpdateCategory } from '@/features/categories/categories-api';
+import { ProductSpecsDialog, specListSummary } from '@/features/categories/ProductSpecsDialog';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/types/api';
 
@@ -87,7 +88,9 @@ function CategoryForm({
 function CategoryRow({ category }: { category: Category }) {
   const [editing, setEditing] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [editingSpecs, setEditingSpecs] = useState(false);
   const update = useUpdateCategory();
+  const specs = specListSummary(category.productSpecs);
   const toast = useToast();
   const setActive = (isActive: boolean) =>
     update.mutate(
@@ -154,6 +157,11 @@ function CategoryRow({ category }: { category: Category }) {
           />
           Use for products
         </label>
+        {category.isProductUsable && (
+          <p className="mt-1 text-sm text-muted-foreground" data-testid={`spec-summary-${category.id}`}>
+            <span className="font-medium text-foreground">Specifications:</span> {specs || 'general fields (no list yet)'}
+          </p>
+        )}
         <span id={`usable-hint-${category.id}`} className="sr-only">
           When on, this category can be chosen for products. Expense entry is not affected.
         </span>
@@ -163,7 +171,12 @@ function CategoryRow({ category }: { category: Category }) {
           </p>
         )}
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {category.isProductUsable && category.isActive && (
+          <Button size="sm" variant="outline" onClick={() => setEditingSpecs(true)}>
+            <ListChecks aria-hidden="true" /> Specifications
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
           Edit
         </Button>
@@ -179,6 +192,7 @@ function CategoryRow({ category }: { category: Category }) {
           {update.isPending ? (category.isActive ? 'Archiving…' : 'Reactivating…') : category.isActive ? 'Archive' : 'Reactivate'}
         </Button>
       </div>
+      <ProductSpecsDialog category={category} open={editingSpecs} onClose={() => setEditingSpecs(false)} />
       <Dialog
         open={confirmArchive}
         title={`Archive “${category.name}”?`}

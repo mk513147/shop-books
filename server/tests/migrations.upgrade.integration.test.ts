@@ -19,6 +19,8 @@ describe.skipIf(!pool)('migrations 0005–0016 on an existing 0004 database', ()
   const schema = `up_${randomBytes(4).toString('hex')}`;
   let schemaPool: pg.Pool;
   let upTo4: string;
+  /** The migrations this test is about (later ones have their own upgrade tests). */
+  let upTo17: string;
 
   beforeAll(async () => {
     await db.query(`CREATE SCHEMA ${schema}`);
@@ -28,12 +30,17 @@ describe.skipIf(!pool)('migrations 0005–0016 on an existing 0004 database', ()
     for (const f of await readdir(MIGRATIONS_DIR)) {
       if (f < '0005') await cp(path.join(MIGRATIONS_DIR, f), path.join(upTo4, f));
     }
+    upTo17 = await mkdtemp(path.join(tmpdir(), 'sb-up17-'));
+    for (const f of await readdir(MIGRATIONS_DIR)) {
+      if (f < '0018') await cp(path.join(MIGRATIONS_DIR, f), path.join(upTo17, f));
+    }
   });
 
   afterAll(async () => {
     await schemaPool.end();
     await db.query(`DROP SCHEMA ${schema} CASCADE`);
     await rm(upTo4, { recursive: true, force: true });
+    await rm(upTo17, { recursive: true, force: true });
     await db.end();
   });
 
@@ -80,7 +87,7 @@ describe.skipIf(!pool)('migrations 0005–0016 on an existing 0004 database', ()
     });
     const before = await snapshot();
 
-    const applied = await runMigrations(schemaPool, MIGRATIONS_DIR);
+    const applied = await runMigrations(schemaPool, upTo17);
     expect(applied.applied).toEqual(['0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017']);
     expect(await snapshot()).toEqual(before);
 
@@ -127,6 +134,6 @@ describe.skipIf(!pool)('migrations 0005–0016 on an existing 0004 database', ()
       [user, e1],
     );
     // Re-running is a no-op.
-    expect((await runMigrations(schemaPool, MIGRATIONS_DIR)).applied).toEqual([]);
+    expect((await runMigrations(schemaPool, upTo17)).applied).toEqual([]);
   });
 });

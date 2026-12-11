@@ -8,7 +8,7 @@ import { AttachmentQueueProvider, useAttachmentQueue } from '@/features/document
 import { AttachmentSyncBanner } from '@/features/documents/queue/LocalAttachments';
 import { PausedDeviceFilesNotice } from '@/features/documents/queue/PausedDeviceFiles';
 import { billAttachmentsEnabled } from '@/features/documents/attachments-feature';
-import { ShortcutsProvider, useShortcuts } from '@/features/shortcuts/ShortcutsProvider';
+import { ShortcutsPanel, ShortcutsProvider, useShortcuts } from '@/features/shortcuts/ShortcutsProvider';
 import { useLiveUpdates } from '@/features/sync/useLiveUpdates';
 import { cn } from '@/lib/utils';
 import { useKeyboardOpen } from '@/lib/visual-viewport';
@@ -326,22 +326,27 @@ function AppFrameContent() {
           {shortcuts.desktop && (
             <button
               type="button"
-              onClick={shortcuts.openHelp}
+              onClick={shortcuts.toggleHelp}
               aria-label="Keyboard shortcuts"
               title="Keyboard shortcuts"
-              className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-active={shortcuts.panelShown || undefined}
+              className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:data-active:bg-accent xl:data-active:text-foreground"
             >
               <Keyboard className="size-[1.125rem]" aria-hidden="true" />
             </button>
           )}
         </header>
-        <main className="pb-bottom-nav flex-1 px-4 pt-5 md:px-8 md:pb-12 md:pt-8 lg:px-10">
-          <PendingAttachments />
-          {/* Each screen eases in (opacity + a few pixels of rise); navigation itself is never delayed. */}
-          <div key={location.pathname} className="animate-page-in">
-            <Outlet />
-          </div>
-        </main>
+        <div className="flex flex-1">
+          <main className="pb-bottom-nav min-w-0 flex-1 px-4 pt-5 md:px-8 md:pb-12 md:pt-8 lg:px-10">
+            <PendingAttachments />
+            {/* Each screen eases in (opacity + a few pixels of rise); navigation itself is never delayed. */}
+            <div key={location.pathname} className="animate-page-in">
+              <Outlet />
+            </div>
+          </main>
+          {/* Wide desktop screens: the keyboard shortcuts stay visible on the right. */}
+          <ShortcutsPanel />
+        </div>
       </div>
 
       <BottomNav items={items} />

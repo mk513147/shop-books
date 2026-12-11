@@ -101,7 +101,7 @@ const SELECT_EXPENSE = `
          al.allocated, (e.amount - e.amount_paid - al.allocated)::numeric(14,2) AS outstanding, e.payment_mode, e.invoice_reference, e.version,
          e.created_at, e.updated_at, e.voided_at, e.void_reason,
          c.id AS category_id, c.name AS category_name, c.is_active AS category_active,
-         s.id AS supplier_id, s.name AS supplier_name, s.is_active AS supplier_active,
+         s.id AS supplier_id, s.display_name AS supplier_name, s.is_active AS supplier_active,
          cu.id AS created_by_id, cu.name AS created_by_name,
          uu.id AS updated_by_id, uu.name AS updated_by_name,
          vu.id AS voided_by_id, vu.name AS voided_by_name,
@@ -408,7 +408,7 @@ async function assertSupplierSuppliesBrand(client: Queryable, supplierId: string
   if (!supplierId || !brandId) return;
   const row = (
     await client.query<{ supplier: string; brand: string; linked: boolean }>(
-      `SELECT s.name AS supplier, b.name AS brand,
+      `SELECT s.display_name AS supplier, b.name AS brand,
               EXISTS (SELECT 1 FROM supplier_brands sb WHERE sb.supplier_id = s.id AND sb.brand_id = b.id) AS linked
          FROM suppliers s CROSS JOIN brands b
         WHERE s.id = $1 AND b.id = $2`,
@@ -683,7 +683,7 @@ export async function listExpenses(db: Queryable, query: ExpenseListQuery): Prom
   if (query.q) {
     const pattern = bind(containsPattern(query.q));
     where.push(
-      `(s.name ILIKE ${pattern} ESCAPE '\\' OR e.legacy_supplier_name ILIKE ${pattern} ESCAPE '\\'` +
+      `(s.display_name ILIKE ${pattern} ESCAPE '\\' OR e.legacy_supplier_name ILIKE ${pattern} ESCAPE '\\'` +
         ` OR e.description ILIKE ${pattern} ESCAPE '\\' OR e.invoice_reference ILIKE ${pattern} ESCAPE '\\')`,
     );
   }

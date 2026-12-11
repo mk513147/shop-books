@@ -2,6 +2,11 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { apiRequest } from '@/lib/api-client';
 import type { AuditHistoryEntry, Supplier, SupplierInput, SupplierListResponse } from '@/types/api';
 
+/** What to show for a supplier: its name with the label in brackets (same-named suppliers differ). */
+export function supplierDisplayName(s: Pick<Supplier, 'name'> & { displayName?: string | null }): string {
+  return s.displayName || s.name;
+}
+
 export interface SupplierListParams {
   q?: string;
   status?: 'active' | 'archived' | 'all';

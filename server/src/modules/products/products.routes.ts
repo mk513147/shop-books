@@ -22,6 +22,7 @@ import {
   lookupQuerySchema,
   productCreateSchema,
   productListQuerySchema,
+  productModelsCreateSchema,
   productUpdateSchema,
   purchasePricesQuerySchema,
   quickSearchQuerySchema,
@@ -32,10 +33,13 @@ import {
 } from './products.schemas.js';
 import {
   createProduct,
+  createProductModels,
   findSimilar,
   getProduct,
   getProductCostHistory,
   getProductHistory,
+  leaveProductGroup,
+  listProductModels,
   listProducts,
   lookupByCode,
   quickSearch,
@@ -65,8 +69,12 @@ function parseId(raw: unknown, what = 'Product'): string {
  *   GET    /similar?name&brandId...  possible duplicates for the form
  *   GET    /purchase-prices?ids=     [see] reveal one page (≤ 100 ids)
  *   POST   /                         create (Idempotency-Key; defaultPurchasePrice needs [change])
+ *   POST   /models                   create several models of one product, all or nothing, grouped
+ *                                     (Idempotency-Key; any defaultPurchasePrice needs [change])
  *   GET    /:id                      detail
  *   PATCH  /:id                      edit / deactivate / reactivate (+ version, confirmations)
+ *   GET    /:id/models               every model in the product's group (itself included)
+ *   DELETE /:id/group                take the product out of its group
  *   GET    /:id/history              product + supplier-link history (never purchase prices)
  *   GET    /:id/cost-history         [see] purchase-price history
  *   GET    /:id/costs?scope=         [see] default + supplier prices, effective price, warnings
@@ -111,6 +119,23 @@ export function createProductsRouter({ db, sessionSecret }: { db: Database; sess
     const result = await createProduct(db, input, getActor(res), key, priceKey);
     if (result.replayed) res.set('Idempotent-Replayed', 'true');
     res.status(result.status).json(result.body);
+  });
+
+  router.post('/models', async (req, res) => {
+    const key = parseIdempotencyKey(req.get('Idempotency-Key'));
+    const input = productModelsCreateSchema.parse(req.body);
+    if (input.products.some((p) => p.defaultPurchasePrice !== undefined) && !canEditPurchasePrices(res)) throw PURCHASE_PRICE_CHANGE_FORBIDDEN();
+    const result = await createProductModels(db, input, getActor(res), key, priceKey);
+    if (result.replayed) res.set('Idempotent-Replayed', 'true');
+    res.status(result.status).json(result.body);
+  });
+
+  router.get('/:id/models', async (req, res) => {
+    res.json({ products: await listProductModels(db, parseId(req.params.id)) });
+  });
+
+  router.delete('/:id/group', async (req, res) => {
+    res.json({ product: await leaveProductGroup(db, parseId(req.params.id), getActor(res)) });
   });
 
   router.get('/:id', async (req, res) => {

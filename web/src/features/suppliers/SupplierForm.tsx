@@ -15,11 +15,12 @@ import { useCategories } from '@/features/categories/categories-api';
 import { useBrandCreator, useCategoryCreator } from '@/features/classification/useOptionCreators';
 import { ApiError } from '@/lib/api-client';
 import type { ClassRef, Supplier } from '@/types/api';
-import { useCreateSupplier, useUpdateSupplier } from './suppliers-api';
+import { supplierDisplayName, useCreateSupplier, useUpdateSupplier } from './suppliers-api';
 
 // Mirrors the server rules for fast feedback; the server re-validates everything.
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter the supplier name').max(120, 'At most 120 characters'),
+  label: z.string().trim().max(60, 'At most 60 characters'),
   phone: z
     .string()
     .trim()
@@ -123,6 +124,7 @@ function SupplierForm({
     resolver: zodResolver(schema),
     defaultValues: {
       name: base?.name ?? initialName,
+      label: base?.label ?? '',
       phone: base?.phone ?? '',
       address: base?.address ?? '',
       notes: base?.notes ?? '',
@@ -140,8 +142,11 @@ function SupplierForm({
         inFlight.current = true;
         onSavingChange(true);
         setFormError(null);
+        const label = v.label.trim().replace(/\s+/g, ' ') || null;
         const input = {
           name: v.name.trim(),
+          // Sent only when set or changed, so this form also works with a server that has no labels yet.
+          ...(label !== (base?.label ?? null) ? { label } : {}),
           phone: v.phone.trim() || null,
           address: v.address.trim() || null,
           notes: v.notes.trim() || null,
@@ -152,14 +157,15 @@ function SupplierForm({
           const saved = base
             ? await update.mutateAsync({ id: base.id, version: base.version, ...input })
             : await create.mutateAsync(input);
-          toast({ title: base ? 'Supplier updated' : 'Supplier added', description: saved.name, tone: 'success' });
+          toast({ title: base ? 'Supplier updated' : 'Supplier added', description: supplierDisplayName(saved), tone: 'success' });
           onSaved(saved);
         } catch (err) {
           // Everything typed stays in the form; only the error is shown.
           if (err instanceof ApiError && err.details?.length) {
             for (const d of err.details) if (d.path in v) setError(d.path as keyof Values, { message: d.message });
           }
-          if (err instanceof ApiError && err.code === 'SUPPLIER_NAME_TAKEN') setError('name', { message: err.message });
+          // Same name as another active supplier: a (different) label tells them apart.
+          if (err instanceof ApiError && err.code === 'SUPPLIER_NAME_TAKEN') setError('label', { message: err.message, type: 'server' }, { shouldFocus: true });
           setFormError({ message: errorMessage(err), conflict: err instanceof ApiError && err.code === 'VERSION_CONFLICT' });
         } finally {
           inFlight.current = false;
@@ -170,6 +176,20 @@ function SupplierForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={`${formId}-name`} label="Supplier name" error={errors.name?.message}>
           <Input id={`${formId}-name`} autoComplete="off" {...errorProps(`${formId}-name`, errors.name)} {...register('name')} />
+        </Field>
+        <Field
+          id={`${formId}-label`}
+          label="Label (optional)"
+          error={errors.label?.message}
+          hint="Only needed when another supplier has the same name: a town or what they supply."
+        >
+          <Input
+            id={`${formId}-label`}
+            autoComplete="off"
+            placeholder="e.g. Patna, Stationery"
+            {...errorProps(`${formId}-label`, errors.label)}
+            {...register('label')}
+          />
         </Field>
         <Field id={`${formId}-phone`} label="Phone (optional)" error={errors.phone?.message}>
           <Input

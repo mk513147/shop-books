@@ -62,7 +62,7 @@ function toBalance(row: BalanceRow): SupplierBalance {
 }
 
 async function assertSupplier(db: Queryable, id: string): Promise<{ id: string; name: string; is_active: boolean }> {
-  const row = (await db.query<{ id: string; name: string; is_active: boolean }>(`SELECT id, name, is_active FROM suppliers WHERE id = $1`, [id]))
+  const row = (await db.query<{ id: string; name: string; is_active: boolean }>(`SELECT id, display_name AS name, is_active FROM suppliers WHERE id = $1`, [id]))
     .rows[0];
   if (!row) throw new NotFoundError('Supplier not found');
   return row;
@@ -295,9 +295,9 @@ export async function getSuppliersSummary(db: Queryable): Promise<SuppliersSumma
     )
   ).rows[0]!;
   const top = await db.query<{ id: string; name: string; is_active: boolean; payable: string; unallocated: string }>(
-    `SELECT s.id, s.name, s.is_active, b.payable, b.unallocated
+    `SELECT s.id, s.display_name AS name, s.is_active, b.payable, b.unallocated
        FROM supplier_balances b JOIN suppliers s ON s.id = b.supplier_id
-      WHERE b.payable > 0 ORDER BY b.payable DESC, lower(s.name) LIMIT 10`,
+      WHERE b.payable > 0 ORDER BY b.payable DESC, lower(s.display_name) LIMIT 10`,
   );
   return {
     totalPayable: totals.payable,

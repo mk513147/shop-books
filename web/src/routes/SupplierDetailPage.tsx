@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PAYMENT_MODE_LABELS } from '@/features/expenses/expenses-api';
 import { useOpenBills, useSupplierBalance, useSupplierPayments } from '@/features/supplierPayments/payments-api';
 import { SupplierFormDialog } from '@/features/suppliers/SupplierForm';
-import { useSupplier } from '@/features/suppliers/suppliers-api';
+import { supplierDisplayName, useSupplier } from '@/features/suppliers/suppliers-api';
 import { formatDate } from '@/lib/dates';
 import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,7 @@ export function SupplierDetailPage() {
         back={{ to: '/suppliers', label: 'Suppliers' }}
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {s.name}
+            {supplierDisplayName(s)}
             {!s.isActive && <StatusBadge status="archived" />}
           </span>
         }

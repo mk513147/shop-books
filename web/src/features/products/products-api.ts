@@ -95,10 +95,11 @@ export async function lookupByCode(code: string, signal?: AbortSignal): Promise<
   return (await apiRequest<{ products: Product[] }>(`/products/lookup?${new URLSearchParams({ code })}`, { signal })).products;
 }
 
-export function useProduct(id: string) {
+export function useProduct(id: string, enabled = true) {
   return useQuery({
     queryKey: ['products', 'detail', id],
     queryFn: ({ signal }) => apiRequest<{ product: Product }>(`/products/${id}`, { signal }).then((r) => r.product),
+    enabled,
   });
 }
 
@@ -147,6 +148,58 @@ export function useCreateProduct() {
       void queryClient.invalidateQueries({ queryKey: ['brands'] });
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
     },
+  });
+}
+
+/**
+ * Saves several models of one product together (all or nothing). Inputs may hold purchase prices:
+ * never kept in the mutation cache; the answer never contains one.
+ */
+export function useCreateProductModels() {
+  const queryClient = useQueryClient();
+  return useConfidentialMutation({
+    mutationFn: async ({
+      products,
+      groupWithProductId,
+      idempotencyKey,
+    }: {
+      products: (ProductInput & { defaultPurchasePrice?: string | null })[];
+      groupWithProductId: string | null;
+      idempotencyKey: string;
+    }) => {
+      const { products: created } = await apiRequest<{ products: Product[] }>('/products/models', {
+        method: 'POST',
+        json: { groupWithProductId, products },
+        headers: { 'Idempotency-Key': idempotencyKey },
+      });
+      for (const product of created) queryClient.setQueryData(['products', 'detail', product.id], product);
+      return created;
+    },
+    publicPart: NOTHING_PUBLIC,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['brands'] });
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
+  });
+}
+
+/** Every model in the product's group (itself included). Asked only for grouped products. */
+export function useProductModels(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['products', 'models', id],
+    queryFn: ({ signal }) => apiRequest<{ products: Product[] }>(`/products/${id}/models`, { signal }).then((r) => r.products),
+    enabled,
+  });
+}
+
+/** Takes a product out of its group (nothing else about it changes). */
+export function useLeaveProductGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest<{ product: Product }>(`/products/${id}/group`, { method: 'DELETE' }).then((r) => r.product),
+    onSuccess: (product) => queryClient.setQueryData(['products', 'detail', product.id], product),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['products'] }),
   });
 }
 

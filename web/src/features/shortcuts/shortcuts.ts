@@ -14,15 +14,24 @@ import { isEditableField } from '@/features/system/unsaved-work';
 
 export const DESKTOP_QUERY = '(hover: hover) and (pointer: fine) and (min-width: 1024px)';
 
+/** Wide enough for the always-visible shortcut panel on the right (with DESKTOP_QUERY). */
+export const PANEL_QUERY = '(min-width: 1280px)';
+
 export function isDesktop(win: Window = window): boolean {
   return typeof win.matchMedia === 'function' && win.matchMedia(DESKTOP_QUERY).matches;
 }
 
 export type ShortcutAction = 'add-expense' | 'quick-lookup';
 
-export const SHORTCUTS: { key: 'F2' | 'F4'; action: ShortcutAction; label: string; detail: string }[] = [
-  { key: 'F2', action: 'add-expense', label: 'Add expense', detail: 'Opens a new expense. Not while you are typing in a field.' },
-  { key: 'F4', action: 'quick-lookup', label: 'Product quick lookup', detail: 'Find a product’s price without leaving the current screen. Works while typing too.' },
+export const SHORTCUTS: { key: 'F2' | 'F4'; action: ShortcutAction; label: string; detail: string; short: string }[] = [
+  { key: 'F2', action: 'add-expense', label: 'Add expense', detail: 'Opens a new expense. Not while you are typing in a field.', short: 'Not while typing in a field.' },
+  {
+    key: 'F4',
+    action: 'quick-lookup',
+    label: 'Product quick lookup',
+    detail: 'Find a product’s price without leaving the current screen. Works while typing too.',
+    short: 'Find a price from any screen.',
+  },
 ];
 
 /** Which shortcut (if any) this key press triggers. Pure: easy to test. */

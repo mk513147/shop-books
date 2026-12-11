@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '@/app/AppRoutes';
 import { AppProviders } from '@/app/providers';
@@ -322,7 +322,8 @@ describe('categories, users and shell', () => {
     expect(screen.queryByRole('button', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument();
   });
 
-  it('desktop shows F2 / F4 hints and the shortcuts help panel', async () => {
+  it('wide desktop: F2 / F4 hints and the shortcut panel stay on screen; the keyboard button hides and shows it', async () => {
+    window.localStorage.removeItem('shop-books.shortcuts-panel-hidden');
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })),
@@ -331,8 +332,40 @@ describe('categories, users and shell', () => {
     const u = setupUser();
     renderAt('/products');
     await screen.findByRole('table');
+    const lookupButton = screen.getAllByRole('button', { name: /Product lookup/ }).find((b) => b.textContent?.includes('F4'));
+    expect(lookupButton).toBeDefined();
+    const panel = screen.getByTestId('shortcuts-panel');
+    expect(within(panel).getByText('Product quick lookup')).toBeInTheDocument();
+    expect(within(panel).getByText('F2')).toBeInTheDocument();
+    // No dialog needed: the button hides the panel (remembered), and shows it again.
+    await u.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
+    expect(screen.queryByTestId('shortcuts-panel')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('shop-books.shortcuts-panel-hidden')).toBe('1');
+    await u.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
+    expect(screen.getByTestId('shortcuts-panel')).toBeInTheDocument();
+    await u.click(within(screen.getByTestId('shortcuts-panel')).getByRole('button', { name: 'Hide keyboard shortcuts' }));
+    expect(screen.queryByTestId('shortcuts-panel')).not.toBeInTheDocument();
+    window.localStorage.removeItem('shop-books.shortcuts-panel-hidden');
+  });
+
+  it('narrower desktop: no panel; the keyboard button opens the shortcuts help', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query !== '(min-width: 1280px)',
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    fakeApi(user(false));
+    const u = setupUser();
+    renderAt('/products');
+    await screen.findByRole('table');
     expect(screen.getByText('F2')).toBeInTheDocument();
     expect(screen.getByText('F4')).toBeInTheDocument();
+    expect(screen.queryByTestId('shortcuts-panel')).not.toBeInTheDocument();
     await u.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
     expect(await screen.findByText('Product quick lookup')).toBeInTheDocument();
   });
@@ -707,5 +740,280 @@ describe('purchase prices are not kept in the mutation cache (F2)', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
     expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ defaultPurchasePrice: '45.67', version: 3 });
     await waitFor(() => expect(memory(qc)).not.toMatch(/45\.67|40\.00/));
+  });
+});
+
+// --- Category specification lists, several models at once, back after saving ---------------------
+
+const ICE_CREAM: Category = {
+  ...category('c3', 'Ice Cream', true),
+  productSpecs: [
+    { key: 'flavour', label: 'Flavour', type: 'text', unit: null, options: ['Vanilla', 'Mango'], varies: true },
+    { key: 'quantity', label: 'Quantity', type: 'number', unit: 'ml', options: [], varies: true },
+    { key: 'pack_type', label: 'Pack type', type: 'text', unit: null, options: ['Cup', 'Cone'], varies: false },
+  ],
+};
+const withIceCream = (call: Call) =>
+  call.path === '/categories' ? Response.json({ categories: [category('c1', 'Notebooks', true), ICE_CREAM, category('c2', 'Rent', false)] }) : null;
+
+/** The app at `entries` (last one shown), plus a Back control and the current path, like a phone's back gesture. */
+function renderWithHistory(entries: string[]) {
+  function Probe() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    return (
+      <>
+        <p data-testid="path">{location.pathname + location.search}</p>
+        <button type="button" onClick={() => navigate(-1)}>
+          Go back (test)
+        </button>
+      </>
+    );
+  }
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <AppProviders queryClient={queryClient}>
+      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+        <AppRoutes />
+        <Probe />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+}
+
+async function chooseCategory(u: ReturnType<typeof setupUser>, id: string, name: string) {
+  const select = screen.getByLabelText('Category');
+  await waitFor(() => expect(within(select).getByRole('option', { name })).toBeInTheDocument());
+  await u.selectOptions(select, id);
+}
+
+describe('specification lists and models', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('going back after saving a new product returns to where you were, not to the filled form', async () => {
+    fakeApi(user(false), (call) => {
+      if (call.path === '/products' && call.method === 'POST') return Response.json({ product: product('p9', 'Register') }, { status: 201 });
+      if (call.path === '/products/p9') return Response.json({ product: product('p9', 'Register') });
+      if (call.path.startsWith('/products/p9/')) return Response.json({ suppliers: [], history: [] });
+      return null;
+    });
+    const u = setupUser();
+    renderWithHistory(['/products', '/products/new']);
+    await u.type(await screen.findByLabelText('Product name (without the brand)'), 'Register');
+    await chooseCategory(u, 'c1', 'Notebooks');
+    await u.type(screen.getByLabelText('Selling price'), '50');
+    await u.click(screen.getByRole('button', { name: 'Save product' }));
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/products/p9'));
+    await u.click(screen.getByRole('button', { name: 'Go back (test)' }));
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/products$/));
+  });
+
+  it("asks only for the category's own specifications and saves them as details", async () => {
+    let posted: ProductInput | null = null;
+    fakeApi(user(false), (call) => {
+      if (call.path === '/products' && call.method === 'POST') {
+        posted = call.body as ProductInput;
+        return Response.json({ product: product('p9', 'Cone') }, { status: 201 });
+      }
+      if (call.path === '/products/p9') return Response.json({ product: product('p9', 'Cone') });
+      if (call.path.startsWith('/products/p9/')) return Response.json({ suppliers: [], history: [] });
+      return withIceCream(call);
+    });
+    const u = setupUser();
+    renderAt('/products/new');
+    await u.type(await screen.findByLabelText('Product name (without the brand)'), 'Cornetto');
+    // No list: the general fields.
+    await chooseCategory(u, 'c1', 'Notebooks');
+    expect(screen.getByLabelText('Pages')).toBeInTheDocument();
+    // Ice cream: its own list, no pages or GSM.
+    await chooseCategory(u, 'c3', 'Ice Cream');
+    expect(await screen.findByLabelText('Flavour')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pages')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('GSM (paper weight)')).not.toBeInTheDocument();
+    await u.type(screen.getByLabelText('Flavour'), 'Mango');
+    await u.type(screen.getByLabelText('Quantity (ml)'), '125');
+    await u.type(screen.getByLabelText('Selling price'), '40');
+    await u.click(screen.getByRole('button', { name: 'Save product' }));
+    await waitFor(() => expect(posted).not.toBeNull());
+    expect(posted).toMatchObject({ categoryId: 'c3', pageCount: null, gsm: null, attributes: { flavour: 'Mango', quantity: '125' } });
+  });
+
+  it('a stored detail the category lists gets its own field when editing; nothing is lost', async () => {
+    const cone = product('p5', 'Cornetto', { category: { id: 'c3', name: 'Ice Cream', isActive: true, isProductUsable: true }, size: null, pageCount: null, attributes: { flavour: 'Vanilla', note: 'Seasonal' } });
+    let patched: Record<string, unknown> | null = null;
+    fakeApi(user(false), (call) => {
+      if (call.path === '/products/p5' && call.method === 'PATCH') {
+        patched = call.body as Record<string, unknown>;
+        return Response.json({ product: cone });
+      }
+      if (call.path === '/products/p5') return Response.json({ product: cone });
+      if (call.path.startsWith('/products/p5/')) return Response.json({ suppliers: [], history: [] });
+      return withIceCream(call);
+    });
+    const u = setupUser();
+    renderAt('/products/p5/edit');
+    expect(await screen.findByLabelText('Flavour')).toHaveValue('Vanilla');
+    expect(screen.getByDisplayValue('Seasonal')).toBeInTheDocument();
+    await u.clear(screen.getByLabelText('Flavour'));
+    await u.type(screen.getByLabelText('Flavour'), 'Chocolate');
+    await u.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched!.attributes).toEqual({ flavour: 'Chocolate', note: 'Seasonal' });
+  });
+
+  it('several models: shared details once, one row per model, saved together', async () => {
+    let posted: { groupWithProductId: string | null; products: (ProductInput & { defaultPurchasePrice?: string })[] } | null = null;
+    fakeApi(user(true), (call) => {
+      if (call.path === '/products/models' && call.method === 'POST') {
+        posted = call.body as typeof posted;
+        return Response.json({ products: [product('p7', 'Register', { groupId: 'g1', groupSize: 2 }), product('p8', 'Register', { groupId: 'g1', groupSize: 2 })] }, { status: 201 });
+      }
+      if (call.path === '/products/p7') return Response.json({ product: product('p7', 'Register', { groupId: 'g1', groupSize: 2 }) });
+      if (call.path === '/products/p7/models') return Response.json({ products: [product('p7', 'Register'), product('p8', 'Register', { pageCount: 172 })] });
+      if (call.path.startsWith('/products/p7/')) return Response.json({ suppliers: [], history: [] });
+      return null;
+    });
+    const u = setupUser();
+    renderAt('/products/new');
+    await u.type(await screen.findByLabelText('Product name (without the brand)'), 'Register');
+    await chooseCategory(u, 'c1', 'Notebooks');
+    await u.type(screen.getByLabelText('Size'), 'A4');
+    await u.click(screen.getByRole('checkbox', { name: /This product comes in several models/ }));
+    // Pages differ by default, so the shared part no longer asks for them; prices move to the rows.
+    expect(document.getElementById('product-pages')).toBeNull();
+    expect(document.getElementById('product-sp')).toBeNull();
+    const rows = screen.getAllByTestId('model-row');
+    expect(rows).toHaveLength(2);
+    await u.type(within(rows[0]!).getByLabelText('Pages'), '140');
+    await u.type(within(rows[0]!).getByLabelText('Selling price'), '85');
+    await u.type(within(rows[1]!).getByLabelText('Pages'), '140');
+    await u.type(within(rows[1]!).getByLabelText('Selling price'), '104');
+    await u.click(screen.getByRole('button', { name: 'Save product' }));
+    expect(await within(rows[1]!).findByText('Same as model 1')).toBeInTheDocument();
+    expect(posted).toBeNull();
+
+    await u.clear(within(rows[1]!).getByLabelText('Pages'));
+    await u.type(within(rows[1]!).getByLabelText('Pages'), '172');
+    await u.type(within(rows[1]!).getByLabelText('Barcode (optional)'), '8901234');
+    await u.click(screen.getByRole('button', { name: 'Enter purchase prices' }));
+    await u.type(within(rows[1]!).getByLabelText('Purchase price (optional)'), '70');
+    await u.click(screen.getByRole('button', { name: 'Save product' }));
+    await waitFor(() => expect(posted).not.toBeNull());
+    expect(posted!.groupWithProductId).toBeNull();
+    expect(posted!.products).toHaveLength(2);
+    expect(posted!.products[0]).toMatchObject({ name: 'Register', categoryId: 'c1', size: 'A4', pageCount: 140, sellingPrice: '85', barcode: null });
+    expect(posted!.products[0]).not.toHaveProperty('defaultPurchasePrice');
+    expect(posted!.products[1]).toMatchObject({ size: 'A4', pageCount: 172, sellingPrice: '104', barcode: '8901234', defaultPurchasePrice: '70' });
+    expect(await screen.findByTestId('product-models')).toBeInTheDocument();
+  });
+
+  it("several models: the server's error lands on the right model", async () => {
+    fakeApi(user(false), (call) =>
+      call.path === '/products/models' && call.method === 'POST'
+        ? Response.json(
+            { error: { code: 'BARCODE_TAKEN', message: 'Model 2: An active product already uses this barcode.', details: [{ path: 'products.1.barcode', message: 'Another active product already uses this barcode' }] } },
+            { status: 409 },
+          )
+        : null,
+    );
+    const u = setupUser();
+    renderAt('/products/new');
+    await u.type(await screen.findByLabelText('Product name (without the brand)'), 'Register');
+    await chooseCategory(u, 'c1', 'Notebooks');
+    await u.click(screen.getByRole('checkbox', { name: /This product comes in several models/ }));
+    const rows = screen.getAllByTestId('model-row');
+    for (const [i, pages] of ['140', '172'].entries()) {
+      await u.type(within(rows[i]!).getByLabelText('Pages'), pages);
+      await u.type(within(rows[i]!).getByLabelText('Selling price'), '90');
+    }
+    await u.type(within(rows[1]!).getByLabelText('Barcode (optional)'), 'DUP-1');
+    await u.click(screen.getByRole('button', { name: 'Save product' }));
+    expect(await within(rows[1]!).findByText('Another active product already uses this barcode')).toBeInTheDocument();
+    expect(screen.getByText('Model 2: An active product already uses this barcode.')).toBeInTheDocument();
+    expect(within(rows[1]!).getByLabelText('Barcode (optional)')).toHaveValue('DUP-1');
+  });
+
+  it('"Add another model" copies the shared details and adds the new model to the product\'s group', async () => {
+    const base = product('p1', 'Register', { barcode: '111', attributes: { ruling: 'Single line' } });
+    let posted: { groupWithProductId: string | null; products: ProductInput[] } | null = null;
+    fakeApi(user(false), (call) => {
+      if (call.path === '/products/p1') return Response.json({ product: base });
+      if (call.path.startsWith('/products/p1/')) return Response.json({ suppliers: [], history: [] });
+      if (call.path === '/products/models' && call.method === 'POST') {
+        posted = call.body as typeof posted;
+        return Response.json({ products: [product('p6', 'Register', { pageCount: 172, groupId: 'g1', groupSize: 2 })] }, { status: 201 });
+      }
+      if (call.path === '/products/p6') return Response.json({ product: product('p6', 'Register', { pageCount: 172, groupId: 'g1', groupSize: 2 }) });
+      if (call.path.startsWith('/products/p6/')) return Response.json({ suppliers: [], history: [], products: [] });
+      return null;
+    });
+    const u = setupUser();
+    renderAt('/products/p1');
+    await u.click(await screen.findByRole('link', { name: /Add another model/ }));
+    expect(await screen.findByTestId('adding-model')).toHaveTextContent('Classmate Register');
+    expect(screen.getByLabelText('Product name (without the brand)')).toHaveValue('Register');
+    const row = screen.getAllByTestId('model-row');
+    expect(row).toHaveLength(1);
+    await u.type(within(row[0]!).getByLabelText('Pages'), '172');
+    await u.type(within(row[0]!).getByLabelText('Selling price'), '104');
+    await u.click(screen.getByRole('button', { name: 'Save model' }));
+    await waitFor(() => expect(posted).not.toBeNull());
+    expect(posted!.groupWithProductId).toBe('p1');
+    expect(posted!.products).toEqual([
+      expect.objectContaining({ name: 'Register', brandId: 'b1', categoryId: 'c1', size: 'A4', pageCount: 172, sellingPrice: '104', barcode: null, sku: null, attributes: { ruling: 'Single line' } }),
+    ]);
+  });
+
+  it('the Categories page edits a specification list, starting from a template', async () => {
+    let patched: Record<string, unknown> | null = null;
+    fakeApi(user(false), (call) => {
+      if (call.path === '/categories/c1' && call.method === 'PATCH') {
+        patched = call.body as Record<string, unknown>;
+        return Response.json({ category: { ...category('c1', 'Notebooks', true), productSpecs: (call.body as { productSpecs: unknown }).productSpecs } });
+      }
+      return null;
+    });
+    const u = setupUser();
+    renderAt('/categories');
+    expect(await screen.findByTestId('spec-summary-c1')).toHaveTextContent('general fields');
+    await u.click(screen.getAllByRole('button', { name: 'Specifications' })[0]!);
+    await u.selectOptions(await screen.findByLabelText('Start from a template'), 'pens');
+    expect(screen.getAllByTestId('spec-row')).toHaveLength(3);
+    await u.click(screen.getByRole('button', { name: 'Remove Type' }));
+    await u.click(screen.getByRole('button', { name: 'Add a specification' }));
+    await u.type(screen.getByLabelText('Specification 3 name'), 'Body colour');
+    await u.click(screen.getByRole('button', { name: 'Save specifications' }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched).toEqual({
+      productSpecs: [
+        { key: 'ink_colour', label: 'Ink colour', type: 'text', unit: null, options: ['Blue', 'Black', 'Red', 'Green'], varies: true },
+        { key: 'tip_size', label: 'Tip size', type: 'text', unit: 'mm', options: ['0.5', '0.6', '0.7', '1.0'], varies: false },
+        { key: 'body_colour', label: 'Body colour', type: 'text', unit: null, options: [], varies: false },
+      ],
+    });
+  });
+
+  it('the list shows models of one product as one block', async () => {
+    fakeApi(user(false), (call) =>
+      call.path === '/products' && call.method === 'GET'
+        ? Response.json({
+            items: [
+              product('m1', 'Register', { groupId: 'g1', groupSize: 3, pageCount: 140 }),
+              product('m2', 'Register', { groupId: 'g1', groupSize: 3, pageCount: 172 }),
+              product('m3', 'Register', { groupId: 'g1', groupSize: 3, pageCount: 240 }),
+              product('s1', 'Spiral Notebook'),
+            ],
+            pagination: { page: 1, pageSize: 25, total: 4, totalPages: 1 },
+            closeMatches: false,
+          })
+        : null,
+    );
+    renderAt('/products');
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('3 models')).toBeInTheDocument();
+    expect(table.querySelectorAll('tr[data-group-continues]')).toHaveLength(2);
+    expect(within(table).getAllByText('↳ model')).toHaveLength(2);
   });
 });

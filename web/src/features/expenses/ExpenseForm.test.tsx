@@ -40,6 +40,8 @@ const supplier = (id: string, name: string, extra: object = {}) => ({
   version: 1,
   categories: [],
   brands: [],
+  label: null,
+  displayName: name,
   expenseCount: 0,
   payable: '0.00',
   unallocated: '0.00',

@@ -26,7 +26,7 @@ export function NewExpensePage() {
           submitLabel="Save expense"
           cancelTo="/expenses"
           onSubmit={(input) => create.mutateAsync({ ...input, idempotencyKey })}
-          onDone={(expense, notice) => navigate(`/expenses/${expense.id}`, { state: { notice } })}
+          onDone={(expense, notice) => navigate(`/expenses/${expense.id}`, { replace: true, state: { notice } })}
         />
       )}
     </Page>
@@ -80,7 +80,7 @@ export function EditExpensePage() {
         submitLabel="Save changes"
         cancelTo={`/expenses/${current.id}`}
         onSubmit={(input, baseVersion) => update.mutateAsync({ id: current.id, version: baseVersion ?? current.version, ...input })}
-        onDone={(expense, notice) => navigate(`/expenses/${expense.id}`, { state: { notice } })}
+        onDone={(expense, notice) => navigate(`/expenses/${expense.id}`, { replace: true, state: { notice } })}
       />
     </Page>
   );

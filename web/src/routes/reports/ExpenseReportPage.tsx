@@ -14,7 +14,7 @@ import { PeriodSelector, usePeriodParams } from '@/features/reports/PeriodSelect
 import { ChangeNote, GeneratedNote } from '@/features/reports/ReportBits';
 import { FilterBar, Pager, ReportTabs } from '@/features/reports/ReportTabs';
 import { useExpenseReport } from '@/features/reports/reports-api';
-import { useSuppliers } from '@/features/suppliers/suppliers-api';
+import { supplierDisplayName, useSuppliers } from '@/features/suppliers/suppliers-api';
 import { formatDate } from '@/lib/dates';
 import { formatInr } from '@/lib/money';
 import { cn, expenseLabel } from '@/lib/utils';
@@ -84,7 +84,7 @@ export function ExpenseReportPage() {
           <option value="">All suppliers</option>
           {suppliers.data?.items.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name}
+              {supplierDisplayName(s)}
               {s.isActive ? '' : ' (archived)'}
             </option>
           ))}

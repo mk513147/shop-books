@@ -7,7 +7,15 @@ import { rupees, toPaise } from '../../utils/money.js';
 import { listAuditHistory, recordFinancialAudit, type AuditHistoryEntry, type AuditSnapshot } from '../audit/financialAudit.js';
 import { withSessionTransaction } from '../auth/sessionTransaction.js';
 import { hashRequest, runIdempotent, type IdempotentResult } from '../idempotency/idempotency.js';
-import type { ProductCreateInput, ProductListQuery, ProductSort, ProductUpdateInput, SimilarQuery, SellingUnit } from './products.schemas.js';
+import type {
+  ProductCreateInput,
+  ProductListQuery,
+  ProductModelsCreateInput,
+  ProductSort,
+  ProductUpdateInput,
+  SimilarQuery,
+  SellingUnit,
+} from './products.schemas.js';
 import { escapeLike, FUZZY_MIN_TOKEN_LENGTH, isNumericToken, normaliseSearchText, searchTokens } from './search.js';
 
 /**
@@ -45,6 +53,10 @@ export interface Product {
   /** Set when the selling price is above the MRP: who confirmed it, and when. */
   spAboveMrpConfirmation: { at: string; by: { id: string; name: string } } | null;
   supplierCount: number;
+  /** Models of one product share a group (migration 0020); null for a product on its own. */
+  groupId: string | null;
+  /** How many products (active or not) are in this product's group; 0 without a group. */
+  groupSize: number;
   isActive: boolean;
   version: number;
   createdAt: string;
@@ -80,6 +92,8 @@ interface ProductRow {
   confirmed_by_id: string | null;
   confirmed_by_name: string | null;
   supplier_count: number;
+  group_id: string | null;
+  group_size: number;
   is_active: boolean;
   version: number;
   created_at: Date;
@@ -98,6 +112,7 @@ const PRODUCT_COLUMNS = `
   p.attributes, p.search_aliases, p.mrp, p.selling_price, p.sp_above_mrp_confirmed_at,
   cfu.id AS confirmed_by_id, cfu.name AS confirmed_by_name,
   (SELECT count(*)::int FROM product_suppliers ps2 WHERE ps2.product_id = p.id) AS supplier_count,
+  p.group_id, (SELECT count(*)::int FROM products g WHERE g.group_id = p.group_id) AS group_size,
   p.is_active, p.version, p.created_at, p.updated_at,
   cu.id AS created_by_id, cu.name AS created_by_name, uu.id AS updated_by_id, uu.name AS updated_by_name`;
 
@@ -132,6 +147,8 @@ function toProduct(row: ProductRow): Product {
         ? { at: row.sp_above_mrp_confirmed_at.toISOString(), by: { id: row.confirmed_by_id, name: row.confirmed_by_name ?? '' } }
         : null,
     supplierCount: row.supplier_count,
+    groupId: row.group_id,
+    groupSize: row.group_size,
     isActive: row.is_active,
     version: row.version,
     createdAt: row.created_at.toISOString(),
@@ -318,6 +335,7 @@ export async function insertProduct(
   input: ProductCreateInput,
   actor: Actor,
   audit: AuditSnapshot = {},
+  groupId: string | null = null,
 ): Promise<Product> {
   const category = await loadCategory(client, input.categoryId, true);
   const brand = input.brandId ? await loadBrand(client, input.brandId, true) : null;
@@ -329,9 +347,9 @@ export async function insertProduct(
     const inserted = await client.query<{ id: string }>(
       `INSERT INTO products (name, brand_id, category_id, sku, barcode, description, size, page_count, gsm, binding,
                              selling_unit, pack_qty, attributes, search_aliases, mrp, selling_price,
-                             sp_above_mrp_confirmed_at, sp_above_mrp_confirmed_by, created_by, updated_by)
+                             sp_above_mrp_confirmed_at, sp_above_mrp_confirmed_by, created_by, updated_by, group_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::text[], $15, $16,
-               CASE WHEN $17::boolean THEN now() END, CASE WHEN $17::boolean THEN $18::uuid END, $18, $18)
+               CASE WHEN $17::boolean THEN now() END, CASE WHEN $17::boolean THEN $18::uuid END, $18, $18, $19)
        RETURNING id`,
       [
         input.name,
@@ -352,6 +370,7 @@ export async function insertProduct(
         input.sellingPrice,
         above,
         actor.userId,
+        groupId,
       ],
     );
     id = inserted.rows[0]!.id;
@@ -406,6 +425,100 @@ export async function insertProduct(
     });
   }
   return toProduct(await selectProduct(client, id));
+}
+
+// --- Several models at once (product groups, migration 0020) --------------------------------------
+
+export interface CreatedModels {
+  products: Product[];
+}
+
+/**
+ * Saves several models of one product in ONE transaction: all are created, or none. Each model is
+ * an ordinary product (same rules, same audit, same purchase-price handling as a single create).
+ * An error on one model is reported with its position ("products.2.barcode"); a selling price above
+ * the MRP still needs that model's confirmation.
+ */
+export async function createProductModels(
+  db: Database,
+  input: ProductModelsCreateInput,
+  actor: Actor,
+  idempotencyKey: string | null,
+  priceKey: Buffer,
+): Promise<IdempotentResult<CreatedModels>> {
+  const work = async (client: pg.PoolClient) => {
+    const products = await insertProductModels(client, input, actor);
+    return { status: 201, body: { products }, resourceId: products[0]!.id };
+  };
+  if (!idempotencyKey) {
+    const result = await withSessionTransaction(db, actor.sessionId, work);
+    return { status: result.status, body: result.body, replayed: false };
+  }
+  // As for a single product: prices are covered only through a keyed HMAC (see createProduct).
+  const prices = input.products.map((p) => p.defaultPurchasePrice ?? null);
+  const hashed = { ...input, products: input.products.map(({ defaultPurchasePrice: _price, ...rest }) => rest) };
+  const purchasePriceFingerprint = createHmac('sha256', priceKey).update(JSON.stringify(prices)).digest('hex');
+  return runIdempotent(db, actor, 'product.create_models', idempotencyKey, hashRequest({ ...hashed, purchasePriceFingerprint }), work);
+}
+
+async function insertProductModels(client: pg.PoolClient, input: ProductModelsCreateInput, actor: Actor): Promise<Product[]> {
+  let groupId: string | null = null;
+  if (input.groupWithProductId) {
+    const base = (
+      await client.query<{ id: string; group_id: string | null }>(`SELECT id, group_id FROM products WHERE id = $1 FOR UPDATE`, [input.groupWithProductId])
+    ).rows[0];
+    if (!base) throw new ValidationError([{ path: 'groupWithProductId', message: 'The product to add these models to no longer exists' }]);
+    groupId = base.group_id ?? (await newGroup(client, actor));
+    // Joining a group is not a business change: no version bump, no audit entry.
+    if (!base.group_id) await client.query(`UPDATE products SET group_id = $2 WHERE id = $1`, [base.id, groupId]);
+  } else if (input.products.length > 1) {
+    groupId = await newGroup(client, actor);
+  }
+
+  const ids: string[] = [];
+  for (const [i, model] of input.products.entries()) {
+    try {
+      ids.push((await insertProduct(client, model, actor, {}, groupId)).id);
+    } catch (err) {
+      throw atModel(err, i, input.products.length);
+    }
+  }
+  // Read back once all are in, so every model reports the final group size.
+  return productsByIds(client, ids);
+}
+
+async function newGroup(client: Queryable, actor: Actor): Promise<string> {
+  return (await client.query<{ id: string }>(`INSERT INTO product_groups (created_by) VALUES ($1) RETURNING id`, [actor.userId])).rows[0]!.id;
+}
+
+/** The same error, with field paths and the message pointing at model number i (1-based for people). */
+function atModel(err: unknown, i: number, total: number): unknown {
+  if (!(err instanceof AppError)) return err;
+  const where = total > 1 ? `Model ${i + 1}: ` : '';
+  const details = (err.details ?? []).map((d) => ({ path: `products.${i}.${d.path}`, message: d.message }));
+  return new AppError(err.status, err.code, `${where}${err.message}`, details.length ? details : [{ path: `products.${i}`, message: err.message }]);
+}
+
+/** Every model of the product's group (itself included), active first; just itself without a group. */
+export async function listProductModels(db: Queryable, id: string): Promise<Product[]> {
+  const product = await selectProduct(db, id);
+  if (!product.group_id) return [toProduct(product)];
+  const rows = await db.query<ProductRow>(
+    `SELECT ${PRODUCT_COLUMNS} FROM products p ${PRODUCT_JOINS}
+      WHERE p.group_id = $1
+      ORDER BY p.is_active DESC, p.page_count NULLS LAST, p.size NULLS LAST, p.selling_price, p.created_at, p.id`,
+    [product.group_id],
+  );
+  return rows.rows.map(toProduct);
+}
+
+/** Takes a product out of its group (its own data is unchanged). */
+export async function leaveProductGroup(db: Database, id: string, actor: Actor): Promise<Product> {
+  return withSessionTransaction(db, actor.sessionId, async (client) => {
+    await selectProduct(client, id, true);
+    await client.query(`UPDATE products SET group_id = NULL WHERE id = $1`, [id]);
+    return toProduct(await selectProduct(client, id));
+  });
 }
 
 // --- Update / deactivate / reactivate ------------------------------------------------------------
@@ -672,7 +785,7 @@ function orderBy(sort: ProductSort, dir: 'asc' | 'desc' | undefined, hasRank: bo
   const d = (fallback: 'asc' | 'desc') => ((dir ?? fallback) === 'asc' ? 'ASC' : 'DESC');
   switch (sort) {
     case 'relevance':
-      return hasRank ? `rank DESC, lower(p.name), p.id` : `lower(p.name), p.id`;
+      return hasRank ? `rank DESC, lower(p.name), p.id` : `lower(p.name), p.group_id NULLS LAST, p.page_count NULLS LAST, p.selling_price, p.id`;
     case 'brand':
       return `lower(b.name) ${d('asc')} NULLS LAST, lower(p.name), p.id`;
     case 'selling_price':
@@ -683,7 +796,8 @@ function orderBy(sort: ProductSort, dir: 'asc' | 'desc' | undefined, hasRank: bo
       return `p.updated_at ${d('desc')}, p.id`;
     case 'name':
     default:
-      return `lower(p.name) ${d('asc')}, lower(b.name) NULLS FIRST, p.id`;
+      // Models of one product (same name and brand) stay together, smallest first.
+      return `lower(p.name) ${d('asc')}, lower(b.name) NULLS FIRST, p.group_id NULLS LAST, p.page_count NULLS LAST, p.selling_price, p.id`;
   }
 }
 
@@ -889,11 +1003,11 @@ export async function supplierSuggestions(db: Queryable, productId: string): Pro
   const product = await selectProduct(db, productId);
   if (!product.brand_id) return [];
   const rows = await db.query<{ id: string; name: string; phone: string | null }>(
-    `SELECT s.id, s.name, s.phone
+    `SELECT s.id, s.display_name AS name, s.phone
        FROM supplier_brands sb JOIN suppliers s ON s.id = sb.supplier_id
       WHERE sb.brand_id = $1 AND s.is_active
         AND NOT EXISTS (SELECT 1 FROM product_suppliers ps WHERE ps.product_id = $2 AND ps.supplier_id = s.id)
-      ORDER BY lower(s.name), s.id`,
+      ORDER BY lower(s.display_name), s.id`,
     [product.brand_id, productId],
   );
   return rows.rows;
