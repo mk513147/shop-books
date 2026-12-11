@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { setupUser, type TestUser } from '@/test/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,10 @@ import { ExpenseForm } from './ExpenseForm';
 // survive a busy machine. 15 s is about 4x the slowest measured test and still catches a real hang.
 vi.setConfig({ testTimeout: 15_000 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  localStorage.clear(); // the remembered payment method must not leak between tests
+});
 
 const cat = (id: string, name: string, isActive = true): Category => ({
   id,
@@ -66,6 +69,8 @@ const BRAND_SUPPLIERS: Record<string, ReturnType<typeof option>[]> = {
 };
 
 let fetchMock: ReturnType<typeof vi.fn>;
+/** Answer of GET /suppliers?sort=recent (the "Recent" buttons); empty unless a test sets it. */
+let recentSuppliers: ReturnType<typeof supplier>[] = [];
 /** Supplier ids whose detail request currently fails (the defaults then cannot be loaded). */
 let failDetailFor = new Set<string>();
 /** Brand ids whose supplier list currently fails to load. */
@@ -74,7 +79,17 @@ let failBrandFor = new Set<string>();
 async function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
   if ((init?.method ?? 'GET') !== 'GET') return Response.json({}, { status: 404 });
-  if (/\/suppliers\?/.test(url)) return Response.json({ items: [ABC, XYZ, OTHER], pagination: { page: 1, pageSize: 20, total: 3, totalPages: 1 } });
+  if (/\/suppliers\?/.test(url)) {
+    const params = new URL(url, 'http://localhost').searchParams;
+    const categoryId = params.get('categoryId');
+    const items =
+      params.get('sort') === 'recent'
+        ? recentSuppliers
+        : categoryId
+          ? [ABC, XYZ, OTHER].filter((s) => s.categories.some((c: { id: string }) => c.id === categoryId))
+          : [ABC, XYZ, OTHER];
+    return Response.json({ items, pagination: { page: 1, pageSize: 20, total: items.length, totalPages: 1 } });
+  }
   const brandId = /\/brands\/(b\d)\/suppliers$/.exec(url)?.[1];
   if (brandId) {
     if (failBrandFor.has(brandId)) return Response.json({ error: { code: 'INTERNAL', message: 'The server had a problem.' } }, { status: 500 });
@@ -86,18 +101,22 @@ async function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Re
   }
   if (url.endsWith('/suppliers/s1')) return Response.json({ supplier: ABC });
   if (url.endsWith('/suppliers/s2')) return Response.json({ supplier: XYZ });
+  if (url.endsWith('/suppliers/s3')) return Response.json({ supplier: OTHER });
   if (url.includes('/brands')) return Response.json({ brands: BRANDS });
   if (url.includes('/categories')) return Response.json({ categories: CATEGORIES });
   return Response.json({}, { status: 404 });
 }
 
-function renderForm(props: { initial?: Expense; onSubmit?: (input: ExpenseInput, v: number | undefined) => Promise<Expense> } = {}) {
+function renderForm(
+  props: { initial?: Expense; onSubmit?: (input: ExpenseInput, v: number | undefined) => Promise<Expense>; recent?: ReturnType<typeof supplier>[] } = {},
+) {
   const onSubmit = vi.fn<(input: ExpenseInput, baseVersion: number | undefined) => Promise<Expense>>(
     props.onSubmit ?? (async () => ({}) as Expense),
   );
   const onDone = vi.fn();
   failDetailFor = new Set();
   failBrandFor = new Set();
+  recentSuppliers = props.recent ?? [];
   fetchMock = vi.fn(fakeApi);
   vi.stubGlobal('fetch', fetchMock);
   render(
@@ -122,6 +141,9 @@ const summary = () => within(screen.getByTestId('payment-summary'));
 const status = () => within(screen.getByTestId('payment-status'));
 const categoriesBox = () => within(screen.getByTestId('expense-categories'));
 const brandsBox = () => within(screen.getByTestId('expense-brands'));
+/** "Paid by": the payment method of a bill paid in full (no amount row needed). */
+const paidBy = () => within(screen.getByTestId('payment-method'));
+const brandButton = () => screen.getByRole('button', { name: 'Brand (optional)' });
 const selected = (box: () => ReturnType<typeof within>) =>
   box()
     .getAllByRole('button', { name: /^Remove / })
@@ -199,22 +221,46 @@ describe('ExpenseForm: multiple categories (Feature 6)', () => {
 });
 
 describe('ExpenseForm: payment breakdown', () => {
-  it('starts with one payment row that cannot be removed, and follows the expense amount', async () => {
-    const { user } = renderForm();
-    expect(screen.getAllByTestId('payment-row')).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /Remove payment/ })).not.toBeInTheDocument();
+  it('a bill paid in full needs only the method (no amount row); the payment follows the expense amount', async () => {
+    const { onSubmit, user } = renderForm();
+    expect(screen.queryByLabelText('Amount paid')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Total expense amount'), '2500');
-    expect(screen.getByLabelText('Amount paid')).toHaveValue('2500');
+    expect(screen.queryByLabelText('Amount paid')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Remove payment/ })).not.toBeInTheDocument();
+    expect(paidBy().getByRole('radio', { name: 'Cash' })).toHaveAttribute('aria-checked', 'true');
     expect(summary().getByText('Paid').nextSibling).toHaveTextContent('₹2,500.00');
     expect(screen.getByTestId('payment-badge')).toHaveTextContent('Fully paid');
     expect(screen.getByTestId('payment-remaining')).toHaveTextContent('₹0.00');
+    // Phones: the total and what is due sit in the Save bar.
+    expect(screen.getByTestId('dock-summary')).toHaveTextContent(/Total ₹2,500\.00.*All paid/);
+
+    await user.click(paidBy().getByRole('radio', { name: 'UPI' }));
+    expect(paidBy().getByRole('radio', { name: 'UPI' })).toHaveAttribute('aria-checked', 'true');
+    await addCategory(user, 'Packaging');
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0].payments).toEqual([{ amount: '2500', paymentMode: 'upi' }]);
+  });
+
+  it('the next new expense starts with the payment method used last on this device', async () => {
+    const first = renderForm();
+    await first.user.type(screen.getByLabelText('Total expense amount'), '40');
+    await first.user.click(paidBy().getByRole('radio', { name: 'UPI' }));
+    await addCategory(first.user, 'Packaging');
+    await first.user.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(first.onSubmit).toHaveBeenCalledTimes(1));
+    cleanup();
+
+    renderForm();
+    await setupUser().type(screen.getByLabelText('Total expense amount'), '60');
+    expect(paidBy().getByRole('radio', { name: 'UPI' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('adds and removes rows (three or more) and updates the totals immediately', async () => {
     const { user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '2500');
-    await user.clear(screen.getByLabelText('Amount paid'));
-    await user.type(screen.getByLabelText('Amount paid'), '1000');
+    await user.click(status().getByRole('radio', { name: 'Part paid' }));
+    await user.keyboard('1000');
     expect(screen.getByTestId('payment-remaining')).toHaveTextContent('₹1,500.00');
 
     await user.click(screen.getByRole('button', { name: /Add payment/ }));
@@ -239,8 +285,8 @@ describe('ExpenseForm: payment breakdown', () => {
     const { onSubmit, user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '2500');
     await addCategory(user, 'Packaging');
-    await user.clear(screen.getByLabelText('Amount paid'));
-    await user.type(screen.getByLabelText('Amount paid'), '1000');
+    await user.click(status().getByRole('radio', { name: 'Part paid' }));
+    await user.keyboard('1000');
     expect(screen.getByRole('alert')).toHaveTextContent(/₹1,500\.00 is still unallocated/);
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
     expect(onSubmit).not.toHaveBeenCalled();
@@ -256,8 +302,8 @@ describe('ExpenseForm: payment breakdown', () => {
     const { onSubmit, user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '2500');
     await addCategory(user, 'Packaging');
-    await user.clear(screen.getByLabelText('Amount paid'));
-    await user.type(screen.getByLabelText('Amount paid'), '1000');
+    await user.click(status().getByRole('radio', { name: 'Part paid' }));
+    await user.keyboard('1000');
     await user.selectOptions(screen.getByLabelText('Payment method'), 'upi');
     await user.click(screen.getByRole('button', { name: /Add payment/ }));
     await user.selectOptions(screen.getByLabelText('Payment method (payment 2)'), 'cash');
@@ -275,7 +321,7 @@ describe('ExpenseForm: payment status bug fix (Feature 5)', () => {
     const { user } = renderForm();
     expect(screen.queryByTestId('payment-status')).not.toBeInTheDocument(); // nothing to pay yet
     await user.type(screen.getByLabelText('Total expense amount'), '2500');
-    expect(screen.getByLabelText('Amount paid')).toHaveValue('2500');
+    expect(summary().getByText('Paid').nextSibling).toHaveTextContent('₹2,500.00');
     expect(status().getByRole('radio', { name: 'Paid in full' })).toHaveAttribute('aria-checked', 'true');
     expect(status().getByRole('radio', { name: 'Part paid' })).toHaveAttribute('aria-checked', 'false');
     expect(status().getByRole('radio', { name: 'Not paid yet' })).toBeInTheDocument();
@@ -284,17 +330,17 @@ describe('ExpenseForm: payment status bug fix (Feature 5)', () => {
   it('selecting a supplier keeps the entered payment amount, method and status', async () => {
     const { onSubmit, user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '2500');
-    await user.selectOptions(screen.getByLabelText('Payment method'), 'upi');
+    await user.click(paidBy().getByRole('radio', { name: 'UPI' }));
     await chooseSupplier(user, /ABC Distributors/);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Supplier (optional)' })).toHaveTextContent('ABC Distributors'));
-    expect(screen.getByLabelText('Amount paid')).toHaveValue('2500');
-    expect(screen.getByLabelText('Payment method')).toHaveValue('upi');
+    expect(summary().getByText('Paid').nextSibling).toHaveTextContent('₹2,500.00');
+    expect(paidBy().getByRole('radio', { name: 'UPI' })).toHaveAttribute('aria-checked', 'true');
     expect(status().getByRole('radio', { name: 'Paid in full' })).toHaveAttribute('aria-checked', 'true');
     // Changing the supplier again, or removing it, does not touch the payment either.
     await chooseSupplier(user, /XYZ Traders/);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Supplier (optional)' })).toHaveTextContent('XYZ Traders'));
     await removeSupplier(user);
-    expect(screen.getByLabelText('Amount paid')).toHaveValue('2500');
+    expect(summary().getByText('Paid').nextSibling).toHaveTextContent('₹2,500.00');
     await addCategory(user, 'Packaging');
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -307,7 +353,8 @@ describe('ExpenseForm: payment status bug fix (Feature 5)', () => {
     await chooseSupplier(user, /ABC Distributors/);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Supplier (optional)' })).toHaveTextContent('ABC'));
     await user.type(screen.getByLabelText('Total expense amount'), '0');
-    expect(screen.getByLabelText('Amount paid')).toHaveValue('2500');
+    expect(summary().getByText('Paid').nextSibling).toHaveTextContent('₹2,500.00');
+    expect(screen.getByTestId('payment-remaining')).toHaveTextContent('₹0.00');
   });
 
   it('part paid: the remainder stays payable to the supplier', async () => {
@@ -332,7 +379,7 @@ describe('ExpenseForm: payment status bug fix (Feature 5)', () => {
     await user.type(screen.getByLabelText('Total expense amount'), '2500');
     await addCategory(user, 'Packaging');
     await user.click(status().getByRole('radio', { name: 'Not paid yet' }));
-    expect(screen.getByLabelText('Amount paid')).toHaveValue('');
+    expect(screen.queryByLabelText('Amount paid')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/without a supplier must be paid in full/);
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
     expect(onSubmit).not.toHaveBeenCalled();
@@ -356,7 +403,7 @@ describe('ExpenseForm: payment status bug fix (Feature 5)', () => {
       } as unknown as Expense,
     });
     expect(status().getByRole('radio', { name: 'Not paid yet' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByLabelText('Amount paid')).toHaveValue('');
+    expect(screen.queryByLabelText('Amount paid')).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText(/Description/));
     await user.type(screen.getByLabelText(/Description/), 'Boxes and tape');
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
@@ -386,7 +433,7 @@ describe('ExpenseForm: supplier default categories (Feature 7, without a brand)'
     await user.type(screen.getByLabelText('Total expense amount'), '5000');
     await chooseSupplier(user, /ABC Distributors/);
     await waitFor(() => expect(selected(categoriesBox)).toEqual(['Electronics', 'Packaging']));
-    // 16. archived defaults are never auto-selected; brands are chosen first, never by the supplier
+    // 16. archived defaults are never auto-selected; a supplier with several brands offers them to tap
     expect(screen.queryByText('Retired category')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Brand (optional)' })).toHaveTextContent('No brand');
 
@@ -536,12 +583,6 @@ describe('ExpenseForm: supplier defaults cannot be loaded (M3)', () => {
 
 describe('ExpenseForm: brand-first entry (Feature 3)', () => {
   const supplierButton = () => screen.getByRole('button', { name: 'Supplier (optional)' });
-  const supplierChoices = async (user: User) => {
-    await user.click(supplierButton());
-    const names = (await within(await screen.findByRole('listbox', { name: 'supplier' })).findAllByRole('option')).map((o) => o.textContent ?? '');
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    return names;
-  };
 
   it('a brand with ONE supplier selects it automatically, with its default categories', async () => {
     const { onSubmit, user } = renderForm();
@@ -560,13 +601,13 @@ describe('ExpenseForm: brand-first entry (Feature 3)', () => {
     await user.type(screen.getByLabelText('Total expense amount'), '700');
     await addCategory(user, 'Packaging');
     await chooseBrand(user, 'LG');
-    await waitFor(() => expect(supplierButton()).toHaveTextContent('Choose LG'));
-    expect(await supplierChoices(user)).toEqual(['ABC Distributors', 'XYZ Traders']); // never "Other Co"
+    const choices = await screen.findByTestId('brand-supplier-choices');
+    expect(within(choices).getAllByRole('button').map((b) => b.textContent)).toEqual(['ABC Distributors', 'XYZ Traders']); // never "Other Co"
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
     expect(await screen.findByText(/Choose which of LG's suppliers/)).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
 
-    await chooseSupplier(user, /XYZ Traders/);
+    await user.click(within(choices).getByRole('button', { name: 'XYZ Traders' }));
     // Packaging was chosen by hand: replacing it needs confirmation; keep it.
     await user.click(await screen.findByRole('button', { name: 'Keep my selections' }));
     await waitFor(() => expect(supplierButton()).toHaveTextContent('XYZ Traders'));
@@ -591,7 +632,7 @@ describe('ExpenseForm: brand-first entry (Feature 3)', () => {
     const { onSubmit, user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '900');
     await chooseBrand(user, 'LG');
-    await waitFor(() => expect(supplierButton()).toHaveTextContent('Choose LG'));
+    await screen.findByTestId('brand-supplier-choices');
     await chooseSupplier(user, /ABC Distributors/);
     await waitFor(() => expect(selected(categoriesBox)).toEqual(['Electronics', 'Packaging']));
     await chooseSupplier(user, /XYZ Traders/);
@@ -695,7 +736,8 @@ describe('ExpenseForm: brand-first entry (Feature 3)', () => {
         allocatedPayments: '0.00', outstanding: '0.00', paymentMode: 'cash', invoiceReference: null, status: 'active', version: 2, documentCount: 0,
       } as unknown as Expense,
     });
-    await waitFor(() => expect(supplierButton()).toHaveTextContent('Choose LG'));
+    expect(await screen.findByTestId('brand-supplier-choices')).toHaveTextContent('Which of LG’s suppliers');
+    expect(supplierButton()).toHaveTextContent('No supplier');
     await user.clear(screen.getByLabelText(/Description/));
     await user.type(screen.getByLabelText(/Description/), 'Cash purchase, cable');
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
@@ -778,8 +820,8 @@ describe('ExpenseForm: payment row accessibility (L3)', () => {
   it('links amount and method errors to their own inputs and shows both', async () => {
     const { user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '100');
-    await user.clear(screen.getByLabelText('Amount paid'));
-    await user.type(screen.getByLabelText('Amount paid'), '0');
+    await user.click(status().getByRole('radio', { name: 'Part paid' }));
+    await user.keyboard('0');
     await user.selectOptions(screen.getByLabelText('Payment method'), '');
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
     const amount = screen.getByLabelText('Amount paid');
@@ -793,7 +835,7 @@ describe('ExpenseForm: payment row accessibility (L3)', () => {
   it('moves focus to the row above when a row is removed', async () => {
     const { user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '300');
-    await user.click(screen.getByRole('button', { name: /Add payment/ }));
+    await user.click(screen.getByRole('button', { name: /more than one method/ }));
     await user.click(screen.getByRole('button', { name: /Add payment/ }));
     await user.click(screen.getByRole('button', { name: 'Remove payment 3' }));
     expect(screen.getByLabelText('Amount paid (payment 2)')).toHaveFocus();
@@ -840,5 +882,123 @@ describe('ExpenseForm: bill attachments postponed (default build)', () => {
     expect(onDone.mock.calls[0]![1]).toBe('Changes saved.');
     // No request ever reaches the document endpoints.
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/documents') || String(u).includes('/document-storage'))).toBe(false);
+  });
+});
+
+describe('ExpenseForm: supplier first (brand and categories fill in by themselves)', () => {
+  const supplierButton = () => screen.getByRole('button', { name: 'Supplier (optional)' });
+
+  it('the supplier’s only brand and its usual categories are filled in; removing the supplier removes that brand again', async () => {
+    const { onSubmit, user } = renderForm();
+    await user.type(screen.getByLabelText('Total expense amount'), '800');
+    await chooseSupplier(user, /XYZ Traders/);
+    await waitFor(() => expect(brandButton()).toHaveTextContent('HP'));
+    expect(selected(categoriesBox)).toEqual(['Transport']);
+    expect(screen.getByTestId('brand-notice')).toHaveTextContent(/HP is XYZ Traders’s only brand, so it was selected/);
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ supplierId: 's2', brandIds: ['b4'], categoryIds: ['c4'] });
+
+    await removeSupplier(user);
+    await waitFor(() => expect(brandButton()).toHaveTextContent('No brand'));
+  });
+
+  it('a supplier with several brands offers them as one-tap choices', async () => {
+    const { onSubmit, user } = renderForm();
+    await user.type(screen.getByLabelText('Total expense amount'), '1500');
+    await chooseSupplier(user, /ABC Distributors/);
+    const choices = await screen.findByTestId('supplier-brand-choices');
+    // Active brands only (never the retired one).
+    expect(within(choices).getAllByRole('button').map((b) => b.textContent)).toEqual(['Samsung', 'LG', 'Sony']);
+    await user.click(within(choices).getByRole('button', { name: 'LG' }));
+    expect(within(choices).getByRole('button', { name: 'LG' })).toHaveAttribute('aria-pressed', 'true');
+    expect(brandButton()).toHaveTextContent('LG');
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ supplierId: 's1', brandIds: ['b2'], categoryIds: ['c2', 'c1'] });
+  });
+
+  it('a brand typed in the supplier search is selected with the supplier', async () => {
+    const { user } = renderForm();
+    await user.click(supplierButton());
+    await user.type(await screen.findByRole('combobox', { name: 'Search suppliers' }), 'sony');
+    await user.click(await screen.findByRole('option', { name: /ABC Distributors/ }));
+    await waitFor(() => expect(brandButton()).toHaveTextContent('Sony'));
+    expect(screen.queryByTestId('brand-notice')).not.toBeInTheDocument();
+  });
+
+  it('switching to a supplier not linked to the chosen brand removes the brand, and says so', async () => {
+    const { onSubmit, user } = renderForm();
+    await user.type(screen.getByLabelText('Total expense amount'), '200');
+    await chooseSupplier(user, /ABC Distributors/);
+    await user.click(within(await screen.findByTestId('supplier-brand-choices')).getByRole('button', { name: 'Samsung' }));
+    await chooseSupplier(user, /Other Co/);
+    await waitFor(() => expect(supplierButton()).toHaveTextContent('Other Co'));
+    expect(brandButton()).toHaveTextContent('No brand');
+    expect(screen.getByTestId('brand-notice')).toHaveTextContent('Samsung is not linked to Other Co, so the brand was removed.');
+    await addCategory(user, 'Maintenance');
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ supplierId: 's3', brandIds: [] });
+  });
+
+  it('recent suppliers are one tap away on a new expense', async () => {
+    const { user } = renderForm({ recent: [{ ...XYZ, expenseCount: 4 }, { ...OTHER, expenseCount: 0 }] });
+    const recent = await screen.findByTestId('recent-suppliers');
+    // Only suppliers that really have expenses (an older server ignores sort=recent).
+    expect(within(recent).getAllByRole('button').map((b) => b.textContent)).toEqual(['XYZ Traders']);
+    await user.click(within(recent).getByRole('button', { name: 'XYZ Traders' }));
+    await waitFor(() => expect(supplierButton()).toHaveTextContent('XYZ Traders'));
+    expect(selected(categoriesBox)).toEqual(['Transport']);
+    expect(screen.queryByTestId('recent-suppliers')).not.toBeInTheDocument(); // gone once a supplier is chosen
+  });
+
+  it('without the supplier’s name: choose what it was for, then one of its usual suppliers', async () => {
+    const { onSubmit, user } = renderForm();
+    await user.type(screen.getByLabelText('Total expense amount'), '350');
+    await user.click(screen.getByRole('button', { name: /Find it by category/ }));
+    const finder = within(screen.getByTestId('find-by-category'));
+    await user.click(finder.getByRole('button', { name: 'What was it for?' }));
+    await user.click(await screen.findByRole('option', { name: 'Transport' }));
+    const found = await finder.findByRole('group', { name: 'Suppliers for Transport' });
+    expect(within(found).getAllByRole('button').map((b) => b.textContent)).toEqual(['XYZ TradersHP']);
+    await user.click(within(found).getByRole('button', { name: /XYZ Traders/ }));
+    await waitFor(() => expect(supplierButton()).toHaveTextContent('XYZ Traders'));
+    expect(screen.queryByTestId('find-by-category')).not.toBeInTheDocument();
+    expect(selected(categoriesBox)).toEqual(['Transport']);
+    expect(brandButton()).toHaveTextContent('HP');
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ supplierId: 's2', brandIds: ['b4'], categoryIds: ['c4'] });
+  });
+
+  it('the category finder can also continue without a supplier (rent, tea)', async () => {
+    const { onSubmit, user } = renderForm();
+    await user.type(screen.getByLabelText('Total expense amount'), '120');
+    await user.click(screen.getByRole('button', { name: /Find it by category/ }));
+    const finder = within(screen.getByTestId('find-by-category'));
+    await user.click(finder.getByRole('button', { name: 'What was it for?' }));
+    await user.click(await screen.findByRole('option', { name: 'Maintenance' }));
+    expect(await finder.findByText('No supplier is linked to Maintenance yet.')).toBeInTheDocument();
+    await user.click(finder.getByRole('button', { name: 'No supplier: just use Maintenance' }));
+    expect(selected(categoriesBox)).toEqual(['Maintenance']);
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ supplierId: null, categoryIds: ['c3'] });
+  });
+
+  it('description, bill number and other brands sit under "More details": closed on a new expense, open when editing one that has them', async () => {
+    renderForm();
+    expect(screen.getByTestId('more-details')).not.toHaveAttribute('open');
+    cleanup();
+    renderForm({
+      initial: {
+        id: 'e7', expenseDate: '2026-10-01', supplier: null, legacySupplierName: null,
+        category: ref('c1', 'Packaging'), categories: [ref('c1', 'Packaging')], brands: [], description: 'Tape', amount: '30.00',
+        amountPaid: '30.00', payments: [{ paymentMode: 'cash', amount: '30.00' }], allocatedPayments: '0.00', outstanding: '0.00',
+        paymentMode: 'cash', invoiceReference: null, status: 'active', version: 1, documentCount: 0,
+      } as unknown as Expense,
+    });
+    expect(screen.getByTestId('more-details')).toHaveAttribute('open');
   });
 });

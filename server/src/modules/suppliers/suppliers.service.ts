@@ -139,23 +139,38 @@ export async function listSuppliers(db: Queryable, query: SupplierListQuery): Pr
   if (query.balance === 'payable') {
     where.push('EXISTS (SELECT 1 FROM supplier_balances b WHERE b.supplier_id = s.id AND b.payable > 0)');
   }
-  let prefixOrder = '';
+  if (query.categoryId) {
+    where.push(`EXISTS (SELECT 1 FROM supplier_categories fc WHERE fc.supplier_id = s.id AND fc.category_id = ${bind(query.categoryId)})`);
+  }
+  if (query.sort === 'recent') where.push('EXISTS (SELECT 1 FROM expenses re WHERE re.supplier_id = s.id)');
+  let matchOrder = '';
+  // The count uses only the parameters of the WHERE clause (the ordering ones are bound after them).
+  let countParams = -1;
   if (query.q) {
+    // The name, the phone, or the name of a linked brand or usual category ("classmate" finds the
+    // suppliers of Classmate even when nobody remembers their name).
     const pattern = bind(containsPattern(query.q));
-    where.push(`(s.display_name ILIKE ${pattern} ESCAPE '\\' OR s.phone ILIKE ${pattern} ESCAPE '\\')`);
-    // Names that start with the search text come first.
-    prefixOrder = `(lower(s.name) LIKE ${bind(`${query.q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`)} ESCAPE '\\') DESC,`;
+    where.push(`(s.display_name ILIKE ${pattern} ESCAPE '\\' OR s.phone ILIKE ${pattern} ESCAPE '\\'
+      OR EXISTS (SELECT 1 FROM supplier_brands qb JOIN brands b ON b.id = qb.brand_id
+                  WHERE qb.supplier_id = s.id AND b.is_active AND b.name ILIKE ${pattern} ESCAPE '\\')
+      OR EXISTS (SELECT 1 FROM supplier_categories qc JOIN expense_categories c ON c.id = qc.category_id
+                  WHERE qc.supplier_id = s.id AND c.is_active AND c.name ILIKE ${pattern} ESCAPE '\\'))`);
+    countParams = params.length;
+    // Names that start with the search text come first, then other name matches, then brand/category matches.
+    const prefix = `${query.q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    matchOrder = `(lower(s.name) LIKE ${bind(prefix)} ESCAPE '\\') DESC, (s.display_name ILIKE ${pattern} ESCAPE '\\') DESC,`;
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const total = (
-    await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM suppliers s ${whereSql}`, params.slice(0, query.q ? 1 : 0))
-  ).rows[0]!.n;
+  if (countParams < 0) countParams = params.length;
+  const total = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM suppliers s ${whereSql}`, params.slice(0, countParams))).rows[0]!.n;
+  const recentOrder =
+    query.sort === 'recent' && !query.q ? '(SELECT max(re.created_at) FROM expenses re WHERE re.supplier_id = s.id) DESC NULLS LAST,' : '';
 
   const limit = bind(query.pageSize);
   const offset = bind((query.page - 1) * query.pageSize);
   const rows = await db.query<SupplierRow>(
     `SELECT ${SUPPLIER_COLUMNS} FROM suppliers s ${whereSql}
-      ORDER BY s.is_active DESC, ${prefixOrder} lower(s.display_name), s.id
+      ORDER BY s.is_active DESC, ${recentOrder} ${matchOrder} lower(s.display_name), s.id
       LIMIT ${limit} OFFSET ${offset}`,
     params,
   );

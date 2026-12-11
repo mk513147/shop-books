@@ -7,6 +7,12 @@ import { cn } from '@/lib/utils';
 import type { Supplier, SupplierRef } from '@/types/api';
 import { supplierDisplayName, useSuppliers } from './suppliers-api';
 
+/** Second line of an option: phone, then the brands and usual categories (why a search matched). */
+function supplierDetail(s: { phone: string | null; brands?: { name: string; isActive: boolean }[]; categories?: { name: string; isActive: boolean }[] }) {
+  const names = (list?: { name: string; isActive: boolean }[]) => (list ?? []).filter((x) => x.isActive).map((x) => x.name);
+  return [s.phone, names(s.brands).join(', '), names(s.categories).join(', ')].filter(Boolean).join(' · ');
+}
+
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -19,7 +25,8 @@ function useDebounced<T>(value: T, ms: number): T {
 interface SupplierPickerProps {
   id: string;
   value: SupplierRef | null;
-  onChange: (supplier: SupplierRef | null) => void;
+  /** `typed` is what was in the search box when the supplier was picked (it may name a brand). */
+  onChange: (supplier: SupplierRef | null, typed?: string) => void;
   /** Opens the "Add supplier" form, prefilled with what was typed. Omit to hide that option. */
   onAddSupplier?: (typedName: string) => void;
   /** Label of the "no supplier" option; null hides it (a supplier is required). */
@@ -36,7 +43,7 @@ interface SupplierPickerProps {
 
 type Option =
   | { kind: 'none' }
-  | { kind: 'supplier'; supplier: Pick<Supplier, 'id' | 'name' | 'displayName' | 'phone' | 'isActive' | 'payable'> }
+  | { kind: 'supplier'; supplier: Pick<Supplier, 'id' | 'name' | 'displayName' | 'phone' | 'isActive' | 'payable'> & Partial<Pick<Supplier, 'brands' | 'categories'>> }
   | { kind: 'add' };
 
 /**
@@ -81,7 +88,10 @@ export function SupplierPicker({
       onAddSupplier?.(query.trim());
       return;
     }
-    onChange(option.kind === 'none' ? null : { id: option.supplier.id, name: supplierDisplayName(option.supplier), isActive: option.supplier.isActive });
+    onChange(
+      option.kind === 'none' ? null : { id: option.supplier.id, name: supplierDisplayName(option.supplier), isActive: option.supplier.isActive },
+      query.trim(),
+    );
     setOpen(false);
   }
 
@@ -137,7 +147,7 @@ export function SupplierPicker({
                 aria-activedescendant={optionId(active)}
                 autoComplete="off"
                 enterKeyHint="search"
-                placeholder="Search by name or phone"
+                placeholder="Name, phone, brand or category"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -185,7 +195,9 @@ export function SupplierPicker({
                           {supplierDisplayName(option.supplier)}
                           {!option.supplier.isActive && <span className="text-muted-foreground"> (archived)</span>}
                         </span>
-                        {option.supplier.phone && <span className="block text-xs font-normal text-muted-foreground">{option.supplier.phone}</span>}
+                        {supplierDetail(option.supplier) && (
+                          <span className="block truncate text-xs font-normal text-muted-foreground">{supplierDetail(option.supplier)}</span>
+                        )}
                       </span>
                       {outstandingOnly && (
                         <span className="shrink-0 text-right text-xs font-normal text-muted-foreground">

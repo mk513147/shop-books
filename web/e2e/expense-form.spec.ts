@@ -56,10 +56,18 @@ test.describe('Add expense on a narrow Android phone', () => {
     expect(dockBox.y).toBeGreaterThan(form.y);
     expect(Math.abs(dockBox.width - 360)).toBeLessThan(2);
 
-    // Every text control is at least 44px tall (touch target).
-    for (const label of ['Description (optional)', 'Amount paid', 'Payment method', 'Expense date', 'Bill number (optional)']) {
+    // Every control is at least 44px tall (touch target); the optional fields sit under "More details".
+    await page.getByLabel('Total expense amount').fill('2500');
+    const paidBy = page.getByRole('radiogroup', { name: 'Paid by' });
+    for (const method of ['Cash', 'UPI']) {
+      expect((await paidBy.getByRole('radio', { name: method }).boundingBox())!.height, method).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByTestId('more-details').locator('summary').click();
+    for (const label of ['Description (optional)', 'Expense date', 'Bill number (optional)']) {
       expect((await page.getByLabel(label).boundingBox())!.height, label).toBeGreaterThanOrEqual(44);
     }
+    // Phones: the total and what is due are in the Save bar.
+    await expect(page.getByTestId('dock-summary')).toContainText('All paid');
 
     // Save is reachable without scrolling: on screen from the start, fully above the bottom navigation.
     const save = page.getByRole('button', { name: 'Save expense' });
@@ -70,7 +78,7 @@ test.describe('Add expense on a narrow Android phone', () => {
     expect(saveBox.height).toBeGreaterThanOrEqual(48);
 
     // Still docked above the bottom bar in the middle of the form…
-    await page.getByLabel('Payment method').scrollIntoViewIfNeeded();
+    await paidBy.scrollIntoViewIfNeeded();
     await expect(save).toBeInViewport();
     saveBox = (await save.boundingBox())!;
     expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(nav.y + 1);
@@ -88,15 +96,25 @@ test.describe('Add expense on a narrow Android phone', () => {
     await expect(save).toBeInViewport();
     await amount.scrollIntoViewIfNeeded();
 
-    await amount.fill('2500');
-    await expect(page.getByTestId('payment-badge')).toHaveText(/Fully paid/);
     await page.getByRole('radio', { name: 'Part paid' }).click();
     await page.getByLabel('Amount paid').fill('1500');
-    await expect(page.getByTestId('payment-remaining')).toHaveText('₹1,000.00');
-    await expect(page.getByTestId('payment-badge')).toHaveText(/Payment pending/);
+    await expect(page.getByTestId('dock-summary')).toContainText('₹1,000.00 due');
+    expect(await noHorizontalScroll(page)).toBe(true);
+    await page.screenshot({ path: info.outputPath('add-expense-phone-part-paid.png'), fullPage: true });
     expect(await noHorizontalScroll(page)).toBe(true);
 
+  });
+
+  test('a new expense on a phone is short: supplier, category, paid by, then Save', async ({ page, context }, info) => {
+    await openForm(page, context);
+    await page.getByLabel('Total expense amount').fill('2500');
     await page.screenshot({ path: info.outputPath('add-expense-phone.png'), fullPage: true });
+    // Paid in full: no amount row, the optional fields folded away; the page height is logged for comparison.
+    await expect(page.getByLabel('Amount paid')).toHaveCount(0);
+    await expect(page.getByTestId('more-details')).not.toHaveAttribute('open');
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    info.annotations.push({ type: 'page height (px)', description: String(height) });
+    console.log(`add-expense phone page height: ${height}px`);
   });
 
   test('category and supplier search still work on the redesigned form', async ({ page, context }) => {
@@ -117,9 +135,10 @@ test.describe('Add expense on desktop', () => {
     await openForm(page, context);
     expect(await noHorizontalScroll(page)).toBe(true);
 
+    // The date: its label and field on one row.
     const date = (await page.getByLabel('Expense date').boundingBox())!;
-    const bill = (await page.getByLabel('Bill number (optional)').boundingBox())!;
-    expect(Math.abs(date.y - bill.y)).toBeLessThan(2); // same row
+    const dateLabel = (await page.locator('label[for="expenseDate"]').boundingBox())!;
+    expect(Math.abs(date.y + date.height / 2 - (dateLabel.y + dateLabel.height / 2))).toBeLessThan(8);
     const amount = (await page.getByLabel('Total expense amount').boundingBox())!;
     // The summary column (summary card + Save dock) sits beside the top of the form.
     const panel = (await page.getByRole('complementary', { name: 'Summary and save' }).boundingBox())!;
@@ -133,6 +152,7 @@ test.describe('Add expense on desktop', () => {
     await page.screenshot({ path: info.outputPath('add-expense-desktop.png'), fullPage: true });
 
     // Scrolled down to the last fields, Save is still on screen.
+    await page.getByTestId('more-details').locator('summary').click();
     await page.getByLabel('Bill number (optional)').scrollIntoViewIfNeeded();
     await page.mouse.wheel(0, 2000);
     await expect(page.getByRole('button', { name: 'Save expense' })).toBeInViewport();

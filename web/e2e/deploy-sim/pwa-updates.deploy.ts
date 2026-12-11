@@ -114,6 +114,7 @@ test('opening the app after a deployment updates it at once (nothing to lose yet
 test('unsaved expense data: no reload, the notice says so, and the update happens after leaving the form', async ({ page, request }) => {
   const loads = await openInstalled(page, '/expenses/new');
   await page.getByLabel('Total expense amount').fill('2500');
+  await page.getByTestId('more-details').locator('summary').click();
   await page.getByLabel('Description (optional)').fill('Stock purchase');
 
   await sim(request, { live: 'b' });

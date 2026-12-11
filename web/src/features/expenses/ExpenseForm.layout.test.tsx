@@ -51,7 +51,7 @@ describe('Add expense layout', () => {
     expect(amount).toHaveFocus();
     expect(amount).toHaveAttribute('inputmode', 'decimal');
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Supplier', 'What was it for?', 'Payment', 'Date and bill number']);
+    expect(headings).toEqual(['Who is the bill from?', 'What was it for?', 'Payment']);
     // No numbered steps.
     expect(screen.queryByText(/^[1-9]$/)).not.toBeInTheDocument();
     // Reading order: amount -> every field -> summary -> Save.
@@ -66,7 +66,7 @@ describe('Add expense layout', () => {
 
   it('every field has a visible label that says whether it is optional', () => {
     renderForm();
-    for (const label of ['Total expense amount', 'Description (optional)', 'Amount paid', 'Payment method', 'Expense date', 'Bill number (optional)']) {
+    for (const label of ['Total expense amount', 'Description (optional)', 'Expense date', 'Bill number (optional)']) {
       const field = screen.getByLabelText(label);
       const visible = document.querySelector(`label[for="${field.id}"]`);
       expect(visible, label).not.toBeNull();
@@ -75,6 +75,8 @@ describe('Add expense layout', () => {
     expect(screen.getByRole('button', { name: 'Supplier (optional)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Brand (optional)' })).toBeInTheDocument();
     expect(screen.getByTestId('no-supplier-note')).toHaveTextContent('No supplier chosen');
+    // A bill paid in full asks only how it was paid; the amount rows appear for part payments.
+    expect(screen.getByRole('radiogroup', { name: 'Paid by' })).toBeInTheDocument();
   });
 
   it('shows Total, Paid and Remaining due with "Fully paid" or "Payment pending" in words', async () => {
@@ -96,7 +98,10 @@ describe('Add expense layout', () => {
   it('a second payment method gets its own visible labels', async () => {
     const { user } = renderForm();
     await user.type(screen.getByLabelText('Total expense amount'), '900');
-    await user.click(screen.getByRole('button', { name: /Add payment/ }));
+    await user.click(screen.getByRole('button', { name: /more than one method/ }));
+    for (const label of ['Amount paid', 'Payment method', 'Amount paid (payment 2)', 'Payment method (payment 2)']) {
+      expect(document.querySelector(`label[for="${screen.getByLabelText(label).id}"]`), label).toHaveTextContent(label);
+    }
     expect(screen.getByLabelText('Amount paid (payment 2)')).toBeInTheDocument();
     expect(screen.getByLabelText('Payment method (payment 2)')).toBeInTheDocument();
   });

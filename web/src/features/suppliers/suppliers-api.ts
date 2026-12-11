@@ -11,6 +11,10 @@ export interface SupplierListParams {
   q?: string;
   status?: 'active' | 'archived' | 'all';
   balance?: 'all' | 'payable';
+  /** Only suppliers whose usual categories include this one. */
+  categoryId?: string;
+  /** recent: suppliers of the latest expenses first (only suppliers with expenses). */
+  sort?: 'name' | 'recent';
   page?: number;
   pageSize?: number;
 }

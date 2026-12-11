@@ -132,6 +132,45 @@ describe.skipIf(!pool)('supplier labels, category specifications and product mod
     });
   });
 
+  describe('finding a supplier for an expense', () => {
+    it('search matches linked brands and usual categories; filter by category; recently used first', async () => {
+      const verma = await send(manager, 'post', '/suppliers', { name: 'Verma Agencies', brandIds: [classmate], categoryIds: [stationery] });
+      expect(verma.status, JSON.stringify(verma.body)).toBe(201);
+      const sharma = await send(manager, 'post', '/suppliers', { name: 'Sharma Stores' });
+      expect(sharma.status).toBe(201);
+      const ids = (body: { items: { id: string }[] }) => body.items.map((s) => s.id);
+
+      // Nobody remembers the name: the brand or the category finds the supplier.
+      const byBrand = (await get(manager, '/suppliers?q=classm')).body;
+      expect(ids(byBrand)).toContain(verma.body.supplier.id);
+      expect(ids(byBrand)).not.toContain(sharma.body.supplier.id);
+      expect(ids((await get(manager, '/suppliers?q=register')).body)).toContain(verma.body.supplier.id);
+      // Name matches come before brand/category matches, and the total counts what matched.
+      const paged = (await get(manager, '/suppliers?q=classm&pageSize=1')).body;
+      expect(paged.pagination.total).toBe(byBrand.items.length);
+
+      const byCategory = (await get(manager, `/suppliers?categoryId=${stationery}`)).body;
+      expect(ids(byCategory)).toEqual([verma.body.supplier.id]);
+      expect((await get(manager, '/suppliers?categoryId=not-a-uuid')).status).toBe(400);
+
+      // Recently used: only suppliers with expenses, the latest first.
+      const bill = await send(owner, 'post', '/expenses', {
+        expenseDate: todayInReportingZone(),
+        categoryId: stationery,
+        description: 'Pens',
+        amount: '120',
+        amountPaid: '0',
+        paymentMode: null,
+        invoiceReference: null,
+        supplierId: sharma.body.supplier.id,
+      });
+      expect(bill.status, JSON.stringify(bill.body)).toBe(201);
+      const recent = (await get(manager, '/suppliers?sort=recent&pageSize=6')).body;
+      expect(recent.items[0].id).toBe(sharma.body.supplier.id);
+      expect(ids(recent)).not.toContain(verma.body.supplier.id);
+    });
+  });
+
   describe('category specification lists', () => {
     it('are saved, validated, listed and recorded in the history', async () => {
       const specs = [

@@ -33,8 +33,8 @@ test.describe('desktop', () => {
     await page.getByLabel('Product name (without the brand)').fill(name);
     await page.getByLabel('Category').selectOption({ label: 'Notebook (Copy)' });
     await expect(page.getByLabel('Category').locator('option', { hasText: 'Rent' })).toHaveCount(0);
-    await page.getByLabel('Size').fill('a4');
-    await page.getByLabel('Pages').fill('172');
+    await page.getByLabel('Size', { exact: true }).fill('a4');
+    await page.getByLabel('Pages', { exact: true }).fill('172');
     await page.getByLabel('Selling price').fill('60');
     await page.getByLabel('MRP (optional)').fill('55');
     // Managers without permission never see a purchase price field.
@@ -155,6 +155,7 @@ test.describe('desktop', () => {
     await page.goto('/expenses/new');
     const amount = page.getByLabel('Total expense amount');
     await amount.fill('1250.50');
+    await page.getByTestId('more-details').locator('summary').click();
     await page.getByLabel('Description (optional)').fill('Notebooks for stock');
     await page.getByLabel('Description (optional)').focus();
     await page.keyboard.press('F4');

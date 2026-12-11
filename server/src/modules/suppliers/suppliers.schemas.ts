@@ -83,6 +83,10 @@ export const supplierListQuerySchema = z.object({
   status: z.enum(['active', 'archived', 'all']).default('active'),
   /** payable = only suppliers that are still owed something. */
   balance: z.enum(['all', 'payable']).default('all'),
+  /** Only suppliers linked to this category (their usual categories): "find the supplier by category". */
+  categoryId: z.uuid('Choose a category').optional(),
+  /** name (default) or recent: suppliers of the most recently recorded expenses first, only those with expenses. */
+  sort: z.enum(['name', 'recent']).default('name'),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });

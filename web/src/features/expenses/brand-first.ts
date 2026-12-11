@@ -43,3 +43,41 @@ export function categoriesModified(current: string[], autoApplied: string[] | nu
   if (current.length === 0) return false;
   return !(autoApplied !== null && sameSet(current, autoApplied));
 }
+
+/**
+ * Supplier first: what happens to the brand when a supplier is chosen (from its full details).
+ *  - a chosen brand the supplier is linked to (or that the brand's own supplier list allows) stays;
+ *  - otherwise the brand becomes the supplier's ONLY active brand, or the one matching what was
+ *    typed in the supplier search, or none;
+ *  - nothing changes when no brand is chosen and none can be picked.
+ * Returns null for "leave the brand as it is".
+ */
+export function planBrandForSupplier(args: {
+  supplier: { id: string; name: string; brands: ClassRef[] };
+  current: ClassRef | null;
+  /** Suppliers of the current brand when they were loaded (brand chosen first), else null. */
+  currentBrandSuppliers: { id: string }[] | null;
+  typed?: string | undefined;
+}): { brand: ClassRef | null; notice: string | null } | null {
+  const { supplier, current, currentBrandSuppliers } = args;
+  if (current) {
+    const linked =
+      supplier.brands.some((b) => b.id === current.id) ||
+      (currentBrandSuppliers !== null && (currentBrandSuppliers.length === 0 || currentBrandSuppliers.some((s) => s.id === supplier.id)));
+    if (linked) return null;
+  }
+  const active = supplier.brands.filter((b) => b.isActive);
+  const typed = args.typed?.trim().toLowerCase() ?? '';
+  const matching = typed ? active.filter((b) => b.name.toLowerCase().includes(typed)) : [];
+  const pick = matching.length === 1 ? matching[0]! : active.length === 1 ? active[0]! : null;
+  if (!current) {
+    if (!pick) return null;
+    return { brand: pick, notice: matching.length === 1 ? null : `${pick.name} is ${supplier.name}’s only brand, so it was selected. You can change it.` };
+  }
+  return {
+    brand: pick,
+    notice: pick
+      ? `${current.name} is not linked to ${supplier.name}, so the brand was changed to ${pick.name}.`
+      : `${current.name} is not linked to ${supplier.name}, so the brand was removed.`,
+  };
+}
