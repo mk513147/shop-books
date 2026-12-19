@@ -136,6 +136,55 @@ describe.skipIf(!pool)('suppliers, idempotency and backfill (critical paths)', (
     expect(filtered.map((x: { id: string }) => x.id)).toEqual([e.id]);
   });
 
+  it('search: every word may match the name, phone, brand or category; best matches first; typos tolerated', async () => {
+    const brand = (await send(owner, 'post', '/brands', { name: 'Kores' })).body.brand.id;
+    const pens = (await send(owner, 'post', '/categories', { name: 'Pens' })).body.category.id;
+    const mk = async (body: object) => (await send(owner, 'post', '/suppliers', body)).body.supplier.id as string;
+    const ramesh = await mk({ name: 'Ramesh Stationers', phone: '98765 43210', brandIds: [brand], categoryIds: [pens] });
+    const shree = await mk({ name: 'Shree Ramesh Agency', categoryIds: [transport] });
+    const other = await mk({ name: 'Pen Point Wholesale' });
+    const find = async (qs: string) => {
+      const res = await owner.agent.get(`/api/v1/suppliers?view=picker&pageSize=20&${qs}`);
+      expect(res.status).toBe(200);
+      return res.body as { items: { id: string; payable: string | null; brands: unknown[] }[]; pagination: { total: number }; fuzzy: boolean };
+    };
+    const ids = async (qs: string) => (await find(qs)).items.map((x) => x.id);
+
+    // Name prefix first, then a later word of a name.
+    expect(await ids('q=ramesh')).toEqual([ramesh, shree]);
+    // Words combine across fields: name + category, brand + phone digits (typed without spaces).
+    expect(await ids('q=ramesh%20pens')).toEqual([ramesh]);
+    expect(await ids('q=kores%209876543210')).toEqual([ramesh]);
+    expect(await ids('q=ramesh%20transport')).toEqual([shree]);
+    // A name match ranks above a category-only match.
+    expect(await ids('q=pen')).toEqual([other, ramesh]);
+    // Filters by brand and category.
+    expect(await ids(`brandId=${brand}`)).toEqual([ramesh]);
+    expect(await ids(`categoryId=${pens}&q=ramesh`)).toEqual([ramesh]);
+    // Picker rows are light: no balance unless asked for, brands included; total from the same query.
+    const picked = await find('q=ramesh');
+    expect(picked.items[0]).toMatchObject({ payable: null, brands: [{ name: 'Kores', isActive: true }] });
+    expect(picked.items[0]).not.toHaveProperty('expenseCount');
+    expect(picked).toMatchObject({ pagination: { total: 2 }, fuzzy: false });
+    // Close spellings when nothing matches exactly.
+    const typo = await find('q=ramsh');
+    expect(typo.fuzzy).toBe(true);
+    expect(typo.items.map((x) => x.id)).toContain(ramesh);
+    expect(await find('q=zzzzqqq')).toMatchObject({ items: [], fuzzy: false, pagination: { total: 0 } });
+
+    // The search document follows renames and archiving of linked brands / categories.
+    await send(owner, 'patch', `/brands/${brand}`, { name: 'Kores India' });
+    expect(await ids('q=kores%20india')).toEqual([ramesh]);
+    await send(owner, 'patch', `/brands/${brand}`, { isActive: false });
+    expect(await ids('q=kores')).toEqual([]);
+    const s = (await owner.agent.get(`/api/v1/suppliers/${shree}`)).body.supplier;
+    await send(owner, 'patch', `/suppliers/${shree}`, { name: 'Shree Agency', version: s.version });
+    expect(await ids('q=ramesh')).toEqual([ramesh]);
+    // Past the last page: an empty page with the right total.
+    const past = await owner.agent.get('/api/v1/suppliers?q=ramesh&page=5&pageSize=1');
+    expect(past.body).toMatchObject({ items: [], pagination: { total: 1 } });
+  });
+
   it('idempotency: same key + same body creates once (also concurrently); other body is 409', async () => {
     const key = randomUUID();
     const body = expense({ description: 'Idempotent', amount: '321.5', amountPaid: '321.5', paymentMode: 'cash' });

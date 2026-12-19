@@ -4,11 +4,12 @@ import type { Category, ProductSpecField } from '@/types/api';
 
 export type CategoryStatus = 'active' | 'archived' | 'all';
 
-export function useCategories(status: CategoryStatus = 'all') {
+export function useCategories(status: CategoryStatus = 'all', enabled = true) {
   return useQuery({
     queryKey: ['categories', status],
     queryFn: ({ signal }) =>
       apiRequest<{ categories: Category[] }>(`/categories?status=${status}`, { signal }).then((r) => r.categories),
+    enabled,
   });
 }
 
@@ -16,7 +17,11 @@ function useCategoryMutation<TVars>(fn: (vars: TVars) => Promise<{ category: Cat
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['categories'] }),
+    onSettled: () => {
+      // Category names are part of supplier search and show on suppliers (not awaited).
+      void queryClient.invalidateQueries({ queryKey: ['suppliers'] });
+      return queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
   });
 }
 

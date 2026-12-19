@@ -4,10 +4,11 @@ import type { Brand } from '@/types/api';
 
 export type BrandStatus = 'active' | 'archived' | 'all';
 
-export function useBrands(status: BrandStatus = 'all') {
+export function useBrands(status: BrandStatus = 'all', enabled = true) {
   return useQuery({
     queryKey: ['brands', status],
     queryFn: ({ signal }) => apiRequest<{ brands: Brand[] }>(`/brands?status=${status}`, { signal }).then((r) => r.brands),
+    enabled,
   });
 }
 

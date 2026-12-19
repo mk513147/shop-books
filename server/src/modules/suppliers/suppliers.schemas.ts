@@ -85,6 +85,10 @@ export const supplierListQuerySchema = z.object({
   balance: z.enum(['all', 'payable']).default('all'),
   /** Only suppliers linked to this category (their usual categories): "find the supplier by category". */
   categoryId: z.uuid('Choose a category').optional(),
+  /** Only suppliers linked to this brand. */
+  brandId: z.uuid('Choose a brand').optional(),
+  /** picker: the lighter rows the supplier picker shows (no expense count; balance only with balance=payable). */
+  view: z.enum(['full', 'picker']).default('full'),
   /** name (default) or recent: suppliers of the most recently recorded expenses first, only those with expenses. */
   sort: z.enum(['name', 'recent']).default('name'),
   page: z.coerce.number().int().min(1).max(100_000).default(1),

@@ -73,6 +73,12 @@ export function Dialog({
       if (!dialog.open) {
         if (typeof dialog.showModal === 'function') dialog.showModal();
         else dialog.setAttribute('open', '');
+        // React's autoFocus runs while the <dialog> is still closed (so it does nothing), and
+        // showModal() then focuses the dialog or its close button. Focus the field marked
+        // data-autofocus now that it can take focus: a search box is ready to type in without
+        // another tap. Runs in the same task as the tap that opened the dialog, so phones also
+        // bring up the keyboard.
+        dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
       }
       return;
     }

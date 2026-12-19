@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, History, Plus, Search, Tag, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search, Tag, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
@@ -188,7 +188,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   );
 }
 
-/** A tappable choice (recent supplier, brand, payment method); selected = aria-checked / aria-pressed. */
+/** A tappable choice (brand, supplier, payment method); selected = aria-checked / aria-pressed. */
 const CHIP =
   'inline-flex min-h-11 items-center rounded-full border border-input bg-card px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-primary-soft aria-checked:text-primary-soft-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
 
@@ -664,10 +664,6 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
     if (next.id === brandId) setValue('extraBrandIds', [], dirty);
   }
 
-  // Suppliers of the latest expenses: one tap for the usual ones (new expenses, nothing chosen yet).
-  const recentQuery = useSuppliers({ status: 'active', sort: 'recent', pageSize: 6 }, !initial && supplier === null);
-  const recentSuppliers = !initial && supplier === null ? (recentQuery.data?.items ?? []).filter((s) => s.expenseCount > 0) : [];
-
   // "Don't remember the supplier": choose what it was for, then one of the suppliers usually used for it.
   const [findOpen, setFindOpen] = useState(false);
   const [findCategory, setFindCategory] = useState<ClassRef | null>(null);
@@ -809,26 +805,6 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
             </div>
 
             <Group title="Who is the bill from?" hint="Choose the supplier: the brand and categories fill in by themselves.">
-              {recentSuppliers.length > 0 && (
-                <div className="space-y-2" data-testid="recent-suppliers">
-                  <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                    <History className="size-4" aria-hidden="true" /> Recent
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {recentSuppliers.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className={CHIP}
-                        onClick={() => void selectSupplier(toSupplierRef({ id: s.id, name: supplierDisplayName(s), isActive: s.isActive }))}
-                      >
-                        {supplierDisplayName(s)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <Field
                 id="supplier"
                 label="Supplier (optional)"

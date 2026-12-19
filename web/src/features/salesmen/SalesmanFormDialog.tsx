@@ -108,7 +108,7 @@ export function SalesmanFormDialog({
         })}
       >
         <Field id="salesman-name" label="Name" error={errors.name?.message}>
-          <Input id="salesman-name" autoComplete="off" autoFocus {...errorProps('salesman-name', errors.name)} {...register('name')} />
+          <Input id="salesman-name" autoComplete="off" autoFocus data-autofocus {...errorProps('salesman-name', errors.name)} {...register('name')} />
         </Field>
         <Field id="salesman-phone" label="Phone (optional)" error={errors.phone?.message}>
           <Input

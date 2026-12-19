@@ -149,6 +149,28 @@ export interface SupplierInput {
 export interface SupplierListResponse {
   items: Supplier[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  /** True when nothing matched every typed word and the items are close spellings instead. */
+  fuzzy?: boolean;
+}
+
+/** A supplier as the supplier picker lists it (GET /suppliers?view=picker): lighter rows. */
+export interface SupplierOption {
+  id: string;
+  name: string;
+  label: string | null;
+  displayName: string;
+  phone: string | null;
+  isActive: boolean;
+  categories: ClassRef[];
+  brands: ClassRef[];
+  /** Still owed: only with balance=payable (null otherwise; absent from an older server's rows is never relied on). */
+  payable: string | null;
+}
+
+export interface SupplierOptionListResponse {
+  items: SupplierOption[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  fuzzy?: boolean;
 }
 
 export type PaymentMode = 'cash' | 'upi' | 'bank_transfer' | 'card' | 'cheque' | 'other';

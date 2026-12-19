@@ -125,6 +125,10 @@ test.describe('Add expense on a narrow Android phone', () => {
     await expect(page.getByTestId('expense-categories')).toContainText('Transport');
     await page.getByRole('button', { name: 'Supplier (optional)' }).click();
     await expect(page.getByRole('dialog', { name: 'Choose supplier' })).toBeVisible();
+    // Ready to type at once: no second tap on the search box.
+    await expect(page.getByRole('combobox', { name: 'Search suppliers' })).toBeFocused();
+    await page.keyboard.type('ab');
+    await expect(page.getByRole('combobox', { name: 'Search suppliers' })).toHaveValue('ab');
   });
 });
 

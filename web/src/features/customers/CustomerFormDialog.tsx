@@ -98,7 +98,7 @@ export function CustomerFormDialog({
         })}
       >
         <Field id="customer-name" label="Name" error={errors.name?.message}>
-          <Input id="customer-name" autoComplete="off" autoFocus {...errorProps('customer-name', errors.name)} {...register('name')} />
+          <Input id="customer-name" autoComplete="off" autoFocus data-autofocus {...errorProps('customer-name', errors.name)} {...register('name')} />
         </Field>
         <Field id="customer-phone" label="Phone (optional)" hint="Used to avoid duplicate customers." error={errors.phone?.message}>
           <Input id="customer-phone" type="tel" autoComplete="off" {...errorProps('customer-phone', errors.phone)} {...register('phone')} />

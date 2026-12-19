@@ -69,8 +69,6 @@ const BRAND_SUPPLIERS: Record<string, ReturnType<typeof option>[]> = {
 };
 
 let fetchMock: ReturnType<typeof vi.fn>;
-/** Answer of GET /suppliers?sort=recent (the "Recent" buttons); empty unless a test sets it. */
-let recentSuppliers: ReturnType<typeof supplier>[] = [];
 /** Supplier ids whose detail request currently fails (the defaults then cannot be loaded). */
 let failDetailFor = new Set<string>();
 /** Brand ids whose supplier list currently fails to load. */
@@ -82,12 +80,17 @@ async function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Re
   if (/\/suppliers\?/.test(url)) {
     const params = new URL(url, 'http://localhost').searchParams;
     const categoryId = params.get('categoryId');
-    const items =
-      params.get('sort') === 'recent'
-        ? recentSuppliers
-        : categoryId
-          ? [ABC, XYZ, OTHER].filter((s) => s.categories.some((c: { id: string }) => c.id === categoryId))
-          : [ABC, XYZ, OTHER];
+    const brandId = params.get('brandId');
+    // Every word must occur in the name or an active brand / category name (as the real server).
+    const words = (params.get('q') ?? '').toLowerCase().split(' ').filter(Boolean);
+    const doc = (s: typeof ABC) =>
+      [s.name, ...s.brands.filter((b: { isActive: boolean }) => b.isActive).map((b: { name: string }) => b.name), ...s.categories.filter((c: { isActive: boolean }) => c.isActive).map((c: { name: string }) => c.name)]
+        .join(' ')
+        .toLowerCase();
+    const items = [ABC, XYZ, OTHER]
+      .filter((s) => !categoryId || s.categories.some((c: { id: string }) => c.id === categoryId))
+      .filter((s) => !brandId || s.brands.some((b: { id: string }) => b.id === brandId))
+      .filter((s) => words.every((w) => doc(s).includes(w)));
     return Response.json({ items, pagination: { page: 1, pageSize: 20, total: items.length, totalPages: 1 } });
   }
   const brandId = /\/brands\/(b\d)\/suppliers$/.exec(url)?.[1];
@@ -108,7 +111,7 @@ async function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Re
 }
 
 function renderForm(
-  props: { initial?: Expense; onSubmit?: (input: ExpenseInput, v: number | undefined) => Promise<Expense>; recent?: ReturnType<typeof supplier>[] } = {},
+  props: { initial?: Expense; onSubmit?: (input: ExpenseInput, v: number | undefined) => Promise<Expense> } = {},
 ) {
   const onSubmit = vi.fn<(input: ExpenseInput, baseVersion: number | undefined) => Promise<Expense>>(
     props.onSubmit ?? (async () => ({}) as Expense),
@@ -116,7 +119,6 @@ function renderForm(
   const onDone = vi.fn();
   failDetailFor = new Set();
   failBrandFor = new Set();
-  recentSuppliers = props.recent ?? [];
   fetchMock = vi.fn(fakeApi);
   vi.stubGlobal('fetch', fetchMock);
   render(
@@ -942,15 +944,21 @@ describe('ExpenseForm: supplier first (brand and categories fill in by themselve
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({ supplierId: 's3', brandIds: [] });
   });
 
-  it('recent suppliers are one tap away on a new expense', async () => {
-    const { user } = renderForm({ recent: [{ ...XYZ, expenseCount: 4 }, { ...OTHER, expenseCount: 0 }] });
-    const recent = await screen.findByTestId('recent-suppliers');
-    // Only suppliers that really have expenses (an older server ignores sort=recent).
-    expect(within(recent).getAllByRole('button').map((b) => b.textContent)).toEqual(['XYZ Traders']);
-    await user.click(within(recent).getByRole('button', { name: 'XYZ Traders' }));
+  it('no recent suppliers are offered; the supplier search is focused as soon as it opens', async () => {
+    const { user } = renderForm();
+    await user.type(screen.getByLabelText('Total expense amount'), '120');
+    expect(screen.queryByTestId('recent-suppliers')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('sort=recent'))).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Supplier (optional)' }));
+    const search = await screen.findByRole('combobox', { name: 'Search suppliers' });
+    expect(search).toHaveFocus();
+    // Typing goes straight into the search; a brand word narrows to that brand's suppliers.
+    await user.keyboard('hp');
+    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('XYZ Traders'), expect.stringContaining('Add')]));
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(supplierButton()).toHaveTextContent('XYZ Traders'));
     expect(selected(categoriesBox)).toEqual(['Transport']);
-    expect(screen.queryByTestId('recent-suppliers')).not.toBeInTheDocument(); // gone once a supplier is chosen
+    expect(brandButton()).toHaveTextContent('HP');
   });
 
   it('without the supplier’s name: choose what it was for, then one of its usual suppliers', async () => {

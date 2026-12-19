@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
-import type { AuditHistoryEntry, Supplier, SupplierInput, SupplierListResponse } from '@/types/api';
+import type { AuditHistoryEntry, Supplier, SupplierInput, SupplierListResponse, SupplierOptionListResponse } from '@/types/api';
 
 /** What to show for a supplier: its name with the label in brackets (same-named suppliers differ). */
 export function supplierDisplayName(s: Pick<Supplier, 'name'> & { displayName?: string | null }): string {
@@ -13,18 +13,41 @@ export interface SupplierListParams {
   balance?: 'all' | 'payable';
   /** Only suppliers whose usual categories include this one. */
   categoryId?: string;
+  /** Only suppliers linked to this brand. */
+  brandId?: string;
   /** recent: suppliers of the latest expenses first (only suppliers with expenses). */
   sort?: 'name' | 'recent';
   page?: number;
   pageSize?: number;
 }
 
-export function useSuppliers(params: SupplierListParams, enabled = true) {
-  const search = new URLSearchParams(
+const toSearch = (params: object) =>
+  new URLSearchParams(
     Object.entries(params)
       .filter(([, v]) => v !== undefined && v !== '')
       .map(([k, v]) => [k, String(v)]),
   ).toString();
+
+/**
+ * The supplier picker's list (lighter rows: GET /suppliers?view=picker). Cached for 30 s so
+ * reopening the picker or going back to an earlier search shows the list at once; any supplier,
+ * brand or category change invalidates it.
+ */
+export function supplierOptionsQuery(params: SupplierListParams) {
+  const search = toSearch({ ...params, view: 'picker' });
+  return {
+    queryKey: ['suppliers', 'options', search],
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiRequest<SupplierOptionListResponse>(`/suppliers?${search}`, { signal }),
+    staleTime: 30_000,
+  };
+}
+
+export function useSupplierOptions(params: SupplierListParams, enabled = true) {
+  return useQuery({ ...supplierOptionsQuery(params), placeholderData: keepPreviousData, enabled });
+}
+
+export function useSuppliers(params: SupplierListParams, enabled = true) {
+  const search = toSearch(params);
   return useQuery({
     queryKey: ['suppliers', 'list', search],
     queryFn: ({ signal }) => apiRequest<SupplierListResponse>(`/suppliers?${search}`, { signal }),
