@@ -127,6 +127,7 @@ test('unsaved expense data: no reload, the notice says so, and the update happen
 
   const reloaded = page.waitForEvent('load');
   await page.getByRole('link', { name: 'Cancel' }).click(); // leaves the form on purpose
+  await page.getByRole('button', { name: 'Leave without saving' }).click();
   await reloaded;
   await expect.poll(() => running(page)).toBe(entryOf('b'));
   expect(loads).toHaveLength(2);

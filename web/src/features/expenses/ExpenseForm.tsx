@@ -24,9 +24,11 @@ import { billAttachmentsEnabled } from '@/features/documents/attachments-feature
 import { SupplierFormDialog } from '@/features/suppliers/SupplierForm';
 import { supplierDisplayName, useSuppliers } from '@/features/suppliers/suppliers-api';
 import { SupplierPicker } from '@/features/suppliers/SupplierPicker';
+import { reloadDiscardingChanges, useLeaveGuard } from '@/features/system/leave-guard';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { todayInKolkata } from '@/lib/dates';
 import { formatInr, fromPaise, MONEY_INPUT, toPaise } from '@/lib/money';
+import { EXIT_MS } from '@/lib/motion';
 import { useMediaQuery } from '@/lib/media-query';
 import { cn } from '@/lib/utils';
 import { useKeyboardOpen } from '@/lib/visual-viewport';
@@ -272,7 +274,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
   /** Without the offline queue (no provider): upload now, one by one. */
   async function finishUploads(expense: Expense) {
     const failed = await pending.uploadAll(expense.id);
-    if (failed === 0) onDone(expense, pending.files.length > 0 ? `${savedNotice} Documents uploaded.` : savedNotice);
+    if (failed === 0) done(expense, pending.files.length > 0 ? `${savedNotice} Documents uploaded.` : savedNotice);
     else setSaved(expense);
   }
 
@@ -296,7 +298,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
     }
     if (result.problems.length === 0) {
       const n = result.added.length;
-      onDone(expense, `${savedNotice} ${n} bill file${n === 1 ? '' : 's'} saved on this device; sent to the shop PC automatically.`);
+      done(expense, `${savedNotice} ${n} bill file${n === 1 ? '' : 's'} saved on this device; sent to the shop PC automatically.`);
     } else {
       setQueueProblems(result.problems);
       setSaved(expense);
@@ -319,6 +321,37 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
     formState: { errors, isSubmitting, submitCount },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: toFormValues(initial) });
   const { fields, append, remove } = useFieldArray({ control, name: 'payments' });
+
+  // ---- Leaving with unsaved changes ----------------------------------------------------------------
+  // Compared as they would be sent, so typing something and clearing it again is not a change.
+  const [openedWith] = useState(() => JSON.stringify(toInput(toFormValues(initial))));
+  const guard = useLeaveGuard(() => saved === null && (pending.pendingCount > 0 || JSON.stringify(toInput(getValues())) !== openedWith));
+  const [savingToLeave, setSavingToLeave] = useState(false);
+  const isDone = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!guard.asking) setSavingToLeave(false);
+  }, [guard.asking]);
+
+  /** Saved: go where the user was heading, or else to the usual screen after a save. */
+  function done(expense: Expense, notice: string) {
+    isDone.current = true;
+    if (guard.finish()) toast({ title: notice, tone: 'success' });
+    else onDone(expense, notice);
+  }
+
+  async function saveAndLeave() {
+    setSavingToLeave(true); // hides the question; the Save button shows the progress
+    await submitForm();
+    if (isDone.current) return;
+    // Something is missing or the save failed: stay, and show what needs attention.
+    guard.stay();
+    window.setTimeout(() => {
+      const problem = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
+      problem?.focus({ preventScroll: true });
+      problem?.scrollIntoView?.({ block: 'center' });
+    }, EXIT_MS + 50);
+  }
 
   const amount = watch('amount').trim();
   const rows = watch('payments');
@@ -719,47 +752,50 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
     if (moreHasError) setMoreOpen(true);
   }, [moreHasError]);
 
+  const submitForm = handleSubmit(async (values) => {
+    // Synchronous re-entry guard: a fast double tap must not send twice (the server's
+    // idempotency key is the second line of defence).
+    if (inFlight.current || saved) return;
+    // A newly chosen brand with suppliers needs one of them (the server checks the pair too).
+    // An older expense keeps its saved brand without a supplier if it had none.
+    const brandIsNew = !initial || values.brandId !== (initial.brands?.[0]?.id ?? '');
+    if (values.brandId && brandIsNew && brandHasSuppliers && !values.supplierId) {
+      setError('supplierId', { message: `Choose which of ${brand?.name ?? 'the brand'}'s suppliers this bill is from` });
+      setFocus('supplierId');
+      return;
+    }
+    inFlight.current = true;
+    setFormError(null);
+    setPaymentsServerError(null);
+    try {
+      const expense = await onSubmit(toInput(values), baseVersion.current);
+      rememberPaymentMode(values.payments.find((p) => p.amount.trim() !== '')?.paymentMode);
+      if (pending.pendingCount === 0) done(expense, savedNotice);
+      else await queueFiles(expense);
+    } catch (err) {
+      // Everything typed stays in the form; only the errors are shown.
+      if (err instanceof ApiError && err.details?.length) {
+        for (const d of err.details) {
+          if (d.path in values) setError(d.path as keyof FormValues, { message: d.message });
+          else if (d.path === 'brandIds') setError('brandId', { message: d.message });
+          else if (d.path.startsWith('payments')) setPaymentsServerError(d.message);
+        }
+      }
+      setFormError({ message: errorMessage(err), conflict: err instanceof ApiError && err.code === 'VERSION_CONFLICT' });
+      toast({ title: initial ? 'Changes not saved' : 'Expense not saved', description: errorMessage(err), tone: 'error' });
+    } finally {
+      inFlight.current = false;
+    }
+  });
+
   return (
     <>
       <form
+        ref={formRef}
         noValidate
         aria-label={initial ? 'Edit expense' : 'Add expense'}
         onKeyDown={enterMovesToNextField}
-        onSubmit={handleSubmit(async (values) => {
-          // Synchronous re-entry guard: a fast double tap must not send twice (the server's
-          // idempotency key is the second line of defence).
-          if (inFlight.current || saved) return;
-          // A newly chosen brand with suppliers needs one of them (the server checks the pair too).
-          // An older expense keeps its saved brand without a supplier if it had none.
-          const brandIsNew = !initial || values.brandId !== (initial.brands?.[0]?.id ?? '');
-          if (values.brandId && brandIsNew && brandHasSuppliers && !values.supplierId) {
-            setError('supplierId', { message: `Choose which of ${brand?.name ?? 'the brand'}'s suppliers this bill is from` });
-            setFocus('supplierId');
-            return;
-          }
-          inFlight.current = true;
-          setFormError(null);
-          setPaymentsServerError(null);
-          try {
-            const expense = await onSubmit(toInput(values), baseVersion.current);
-            rememberPaymentMode(values.payments.find((p) => p.amount.trim() !== '')?.paymentMode);
-            if (pending.pendingCount === 0) onDone(expense, savedNotice);
-            else await queueFiles(expense);
-          } catch (err) {
-            // Everything typed stays in the form; only the errors are shown.
-            if (err instanceof ApiError && err.details?.length) {
-              for (const d of err.details) {
-                if (d.path in values) setError(d.path as keyof FormValues, { message: d.message });
-                else if (d.path === 'brandIds') setError('brandId', { message: d.message });
-                else if (d.path.startsWith('payments')) setPaymentsServerError(d.message);
-              }
-            }
-            setFormError({ message: errorMessage(err), conflict: err instanceof ApiError && err.code === 'VERSION_CONFLICT' });
-            toast({ title: initial ? 'Changes not saved' : 'Expense not saved', description: errorMessage(err), tone: 'error' });
-          } finally {
-            inFlight.current = false;
-          }
-        })}
+        onSubmit={submitForm}
       >
         {/* Desktop: the groups sit side by side (two columns, three from xl) so a bill is entered without
             scrolling, with the bill summary and Save in a bar pinned to the bottom of the screen.
@@ -1449,7 +1485,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                 disabled={pending.uploading}
                 onClick={() => {
                   drafts.forget(pending.files.map((f) => f.key));
-                  onDone(saved, `${savedNotice} Some documents were not uploaded.`);
+                  done(saved, `${savedNotice} Some documents were not uploaded.`);
                 }}
               >
                 Continue without them
@@ -1462,7 +1498,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
           <div role="alert" className="mt-4 space-y-2 callout callout-danger p-4">
             <p>{formError.message}</p>
             {formError.conflict && (
-              <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+              <Button size="sm" variant="outline" onClick={() => reloadDiscardingChanges()}>
                 Reload latest version
               </Button>
             )}
@@ -1522,6 +1558,29 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
           </aside>
         </div>
       </form>
+
+      <Dialog
+        open={guard.asking && !savingToLeave && !isSubmitting && !pending.uploading}
+        title={initial ? 'Save your changes before leaving?' : 'Save this expense before leaving?'}
+        size="md"
+        onClose={guard.stay}
+        footer={
+          <DialogActions>
+            <Button variant="outline" onClick={guard.stay}>
+              Keep editing
+            </Button>
+            <Button variant="destructive" onClick={guard.leave}>
+              Leave without saving
+            </Button>
+            <Button onClick={() => void saveAndLeave()}>{submitLabel}</Button>
+          </DialogActions>
+        }
+      >
+        <p className="text-sm">
+          {initial ? 'You changed this expense and have not saved it yet.' : 'This expense has not been saved yet.'} If you leave without saving,
+          what you entered is lost.
+        </p>
+      </Dialog>
 
       <Dialog
         open={replaceAsk !== null}

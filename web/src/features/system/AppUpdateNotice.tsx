@@ -16,7 +16,8 @@ import {
   safeSessionStorage,
   type UpdateStatus,
 } from './app-update';
-import { hasUnsavedInput, isSafeToReload, resetUnsavedWork, trackUnsavedWork } from './unsaved-work';
+import { reloadDiscardingChanges } from './leave-guard';
+import { allowUnload, hasUnsavedInput, isSafeToReload, resetUnsavedWork, trackUnsavedWork } from './unsaved-work';
 
 /** "Later" hides the notice for that one version only (a newer release is shown again). */
 const DISMISSED_KEY = 'shop-books:update-dismissed';
@@ -43,8 +44,12 @@ function createBrowserUpdater({ isSafe, onStatus }: UpdaterHooks): AppUpdater {
     fetchBuild: fetchPublishedBuild,
     fetchServer: fetchServerVersion,
     prepare: () => prepareServiceWorker(),
-    reload: () => window.location.reload(),
-    hardReload,
+    // Reloads happen only when nothing is unsaved, or after "Update now" was confirmed.
+    reload: reloadDiscardingChanges,
+    hardReload: () => {
+      allowUnload();
+      return hardReload();
+    },
     isSafe,
     onStatus,
     isOnline: () => navigator.onLine !== false,

@@ -57,7 +57,46 @@ export function resetUnsavedWork(): void {
 }
 
 export function hasUnsavedInput(): boolean {
-  return dirty;
+  return dirty || hasGuardedChanges();
+}
+
+/** A screen that asks before it is left (see useLeaveGuard): it knows exactly whether something changed. */
+export interface LeaveGuard {
+  hasChanges: () => boolean;
+  /** Ask the user; `go` runs if they decide to leave. */
+  ask: (go: () => void) => void;
+}
+let guard: LeaveGuard | null = null;
+
+export function registerLeaveGuard(next: LeaveGuard): () => void {
+  guard = next;
+  return () => {
+    if (guard === next) guard = null;
+  };
+}
+
+/** The current screen asks by itself when it is left: callers must not ask a second time. */
+export function hasLeaveGuard(): boolean {
+  return guard !== null;
+}
+
+function hasGuardedChanges(): boolean {
+  return guard?.hasChanges() ?? false;
+}
+
+/** Runs `go` (e.g. sign out) now, or after the user agrees to leave a screen with unsaved changes. */
+export function confirmLeaving(go: () => void): void {
+  if (guard?.hasChanges()) guard.ask(go);
+  else go();
+}
+
+let unloadAllowed = false;
+/** The user already agreed to lose what is on screen: the coming reload does not ask again. */
+export function allowUnload(): void {
+  unloadAllowed = true;
+}
+export function isUnloadAllowed(): boolean {
+  return unloadAllowed;
 }
 
 /** A text field, select, textarea or contenteditable element (typing there must not trigger shortcuts). */
@@ -71,7 +110,7 @@ export function isEditableField(el: Element | null): boolean {
 /** True when nothing would be lost by reloading the page right now. */
 export function isSafeToReload(options: { mutationsInFlight: number; doc?: Document }): boolean {
   const doc = options.doc ?? document;
-  if (dirty) return false;
+  if (hasUnsavedInput()) return false;
   if (options.mutationsInFlight > 0) return false;
   if (doc.querySelector('dialog[open]')) return false;
   if (isEditableField(doc.activeElement)) return false;

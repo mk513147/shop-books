@@ -9,6 +9,7 @@ import { AttachmentSyncBanner } from '@/features/documents/queue/LocalAttachment
 import { PausedDeviceFilesNotice } from '@/features/documents/queue/PausedDeviceFiles';
 import { billAttachmentsEnabled } from '@/features/documents/attachments-feature';
 import { ShortcutsPanel, ShortcutsProvider, useShortcuts } from '@/features/shortcuts/ShortcutsProvider';
+import { confirmLeaving } from '@/features/system/unsaved-work';
 import { useLiveUpdates } from '@/features/sync/useLiveUpdates';
 import { cn } from '@/lib/utils';
 import { useKeyboardOpen } from '@/lib/visual-viewport';
@@ -41,10 +42,12 @@ function useSignOut() {
   const [signingOut, setSigningOut] = useState(false);
   return {
     signingOut,
-    signOut: () => {
-      setSigningOut(true);
-      void logout().finally(() => setSigningOut(false));
-    },
+    // Asks first when an expense on screen is not saved yet.
+    signOut: () =>
+      confirmLeaving(() => {
+        setSigningOut(true);
+        void logout().finally(() => setSigningOut(false));
+      }),
   };
 }
 

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
-import { hasUnsavedInput, trackUnsavedWork } from '@/features/system/unsaved-work';
+import { hasLeaveGuard, hasUnsavedInput, trackUnsavedWork } from '@/features/system/unsaved-work';
 import { QuickLookupDialog } from './QuickLookupDialog';
 import { X } from 'lucide-react';
 import { useMediaQuery } from '@/lib/media-query';
@@ -202,7 +202,8 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
   /** Navigates, but asks first when the current screen has unsaved typing. */
   const go = useCallback(
     (to: string) => {
-      if (hasUnsavedInput()) setLeaveTo(to);
+      // Screens with their own question (the expense form) ask when the navigation starts.
+      if (hasUnsavedInput() && !hasLeaveGuard()) setLeaveTo(to);
       else navigate(to);
     },
     [navigate],

@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '@/components/states';
 import { useCategories } from '@/features/categories/categories-api';
 import { useCreateExpense, useExpense, useUpdateExpense } from '@/features/expenses/expenses-api';
 import { ExpenseForm } from '@/features/expenses/ExpenseForm';
+import { reloadDiscardingChanges } from '@/features/system/leave-guard';
 import { newIdempotencyKey } from '@/lib/ids';
 
 export function NewExpensePage() {
@@ -69,7 +70,7 @@ export function EditExpensePage() {
             {current.status === 'voided' ? ' (it is now voided)' : ''}. Your entries are kept, but saving will be refused until you load
             the latest version.
           </p>
-          <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+          <Button size="sm" variant="outline" onClick={() => reloadDiscardingChanges()}>
             Load latest version
           </Button>
         </div>

@@ -190,3 +190,52 @@ test.describe('Add expense on desktop', () => {
     await expect(save).toBeInViewport({ ratio: 1 });
   });
 });
+
+test.describe('Leaving a half-filled expense', () => {
+  const question = (page: Page) => page.getByRole('dialog', { name: 'Save this expense before leaving?' });
+
+  test('links and the browser Back button ask first; an untouched form does not', async ({ page, context }, info) => {
+    await mockApi(context);
+    await page.goto('/categories');
+    await page.getByRole('link', { name: 'Add expense' }).filter({ visible: true }).first().click();
+    await expect(page.getByLabel('Total expense amount')).toBeVisible();
+    // Untouched: Back just leaves.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/categories$/);
+
+    await page.goForward();
+    await page.getByLabel('Total expense amount').fill('2500');
+    await page.goBack();
+    await expect(question(page)).toBeVisible();
+    await page.screenshot({ path: info.outputPath('leave-question.png') });
+    await page.keyboard.press('Escape');
+    await expect(question(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/expenses\/new$/);
+    await expect(page.getByLabel('Total expense amount')).toHaveValue('2500');
+
+    // Save with the category missing: stays, and the category search is focused.
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await question(page).getByRole('button', { name: 'Save expense' }).click();
+    await expect(page.getByText('Choose at least one category')).toBeVisible();
+    await expect(page.getByLabel('Search or add category')).toBeFocused();
+    await expect(page).toHaveURL(/\/expenses\/new$/);
+
+    await page.goBack();
+    await question(page).getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(page).toHaveURL(/\/categories$/);
+  });
+
+  test('refreshing the tab shows the browser question only when something was entered', async ({ page, context }) => {
+    await openForm(page, context);
+    const asked: string[] = [];
+    page.on('dialog', (d) => {
+      asked.push(d.type());
+      void d.accept();
+    });
+    await page.reload();
+    expect(asked).toEqual([]);
+    await page.getByLabel('Total expense amount').fill('2500');
+    await page.reload();
+    expect(asked).toEqual(['beforeunload']);
+  });
+});
