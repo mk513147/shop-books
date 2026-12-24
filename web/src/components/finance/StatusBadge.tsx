@@ -1,19 +1,19 @@
 import { Badge } from '@/components/ui/badge';
 import { toPaise } from '@/lib/money';
 
-type Tone = 'neutral' | 'accent' | 'danger' | 'warning' | 'info';
+type Tone = 'neutral' | 'success' | 'accent' | 'danger' | 'warning' | 'info';
 
 const LABELS: Record<string, { label: string; tone: Tone }> = {
-  active: { label: 'Active', tone: 'accent' },
+  active: { label: 'Active', tone: 'success' },
   voided: { label: 'Voided', tone: 'danger' },
   reversed: { label: 'Reversed', tone: 'danger' },
   released: { label: 'Released', tone: 'neutral' },
   archived: { label: 'Archived', tone: 'neutral' },
-  paid: { label: 'Paid', tone: 'accent' },
+  paid: { label: 'Paid', tone: 'success' },
   partial: { label: 'Part paid', tone: 'warning' },
   unpaid: { label: 'Unpaid', tone: 'warning' },
   outstanding: { label: 'Outstanding', tone: 'warning' },
-  settled: { label: 'Settled', tone: 'accent' },
+  settled: { label: 'Settled', tone: 'success' },
 };
 
 /** Consistent status chip for financial records. Cancelled states read as "not counted". */

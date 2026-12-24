@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { NAV_GROUPS, navItemsFor, type NavItem } from '@/app/navigation';
 import { Dialog } from '@/components/ui/dialog';
+import { ThemeSwitch } from '@/components/ui/theme-switch';
 import { useAuth } from '@/features/auth/auth-context';
 import { AttachmentQueueProvider, useAttachmentQueue } from '@/features/documents/queue/AttachmentQueueProvider';
 import { AttachmentSyncBanner } from '@/features/documents/queue/LocalAttachments';
@@ -14,15 +15,10 @@ import { useLiveUpdates } from '@/features/sync/useLiveUpdates';
 import { cn } from '@/lib/utils';
 import { useKeyboardOpen } from '@/lib/visual-viewport';
 
-/** The Shop-Books mark: a ledger book on the jade accent. */
+/** The Shop-Books mark: a ledger book on an ink square. */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span
-      className={cn(
-        'inline-flex size-8 items-center justify-center rounded-[0.625rem] bg-primary text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/0.18),0_1px_2px_oklch(0.3_0.06_170/0.3)]',
-        className,
-      )}
-    >
+    <span className={cn('inline-flex size-8 items-center justify-center rounded-lg bg-action text-action-foreground', className)}>
       <BookMarked className="size-[1.1rem]" aria-hidden="true" />
     </span>
   );
@@ -32,7 +28,7 @@ function Brand() {
   return (
     <Link to="/" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <BrandMark />
-      <span className="text-[1.0625rem] font-semibold tracking-[-0.02em]">Shop-Books</span>
+      <span className="text-lg font-semibold tracking-[-0.04em]">Shop-Books</span>
     </Link>
   );
 }
@@ -59,7 +55,7 @@ function initials(name: string): string {
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     'group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    isActive && 'bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft hover:text-primary-soft-foreground',
+    isActive && 'bg-surface-strong/70 font-semibold text-foreground hover:bg-surface-strong/70',
   );
 
 function SidebarLink({ item }: { item: NavItem }) {
@@ -68,15 +64,11 @@ function SidebarLink({ item }: { item: NavItem }) {
     <NavLink to={item.to} end={item.to === '/'} className={navLinkClass}>
       {({ isActive }) => (
         <>
-          {/* Active indicator rail. */}
-          <span
+          <Icon
+            className={cn('size-[1.125rem] transition-colors', isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}
+            strokeWidth={1.75}
             aria-hidden="true"
-            className={cn(
-              'absolute inset-y-2 -left-3 w-[3px] origin-center rounded-r-full bg-primary transition-transform duration-200 ease-out',
-              isActive ? 'scale-y-100' : 'scale-y-0',
-            )}
           />
-          <Icon className={cn('size-[1.125rem] transition-colors', isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')} aria-hidden="true" />
           {item.label}
         </>
       )}
@@ -89,7 +81,7 @@ function Avatar({ name, className }: { name: string; className?: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[0.8125rem] font-semibold text-primary-soft-foreground ring-1 ring-primary/15',
+        'inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-action text-[0.8125rem] font-semibold text-action-foreground',
         className,
       )}
     >
@@ -115,7 +107,11 @@ function UserBlock({ onNavigate, compact = false }: { onNavigate?: () => void; c
         </div>
       </div>
       <div className={compact ? 'flex justify-between gap-1' : 'space-y-1'}>
-        <NavLink to="/change-password" className={compact ? ({ isActive }) => cn(actionClass, isActive && 'bg-primary-soft text-primary-soft-foreground') : navLinkClass} onClick={onNavigate}>
+        <NavLink
+          to="/change-password"
+          className={compact ? ({ isActive }) => cn(actionClass, isActive && 'bg-surface-strong/70 text-foreground') : navLinkClass}
+          onClick={onNavigate}
+        >
           <KeyRound className={compact ? 'size-3.5' : 'size-[1.125rem]'} aria-hidden="true" />
           Change password
         </NavLink>
@@ -128,7 +124,8 @@ function UserBlock({ onNavigate, compact = false }: { onNavigate?: () => void; c
   );
 }
 
-const tabClass = 'group flex flex-1 select-none flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium text-muted-foreground transition-colors focus-visible:outline-none';
+const tabClass =
+  'group flex flex-1 select-none flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium text-muted-foreground transition-colors focus-visible:outline-none';
 
 /** Icon inside a pill that fills in when the tab is active (and shows the focus ring). */
 function TabIcon({ icon: Icon, active }: { icon: NavItem['icon']; active: boolean }) {
@@ -136,7 +133,7 @@ function TabIcon({ icon: Icon, active }: { icon: NavItem['icon']; active: boolea
     <span
       className={cn(
         'inline-flex h-8 w-14 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 ease-out group-focus-visible:ring-2 group-focus-visible:ring-ring group-active:scale-90',
-        active ? 'bg-primary-soft text-primary' : 'text-muted-foreground',
+        active ? 'bg-surface-strong/70 text-foreground' : 'text-muted-foreground',
       )}
     >
       <Icon className="size-5" aria-hidden="true" />
@@ -154,7 +151,7 @@ function BottomNav({ items }: { items: NavItem[] }) {
   const moreActive = more.some((i) => location.pathname.startsWith(i.to)) || location.pathname === '/change-password';
 
   const tab = (item: NavItem) => (
-    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => cn(tabClass, isActive && 'font-semibold text-primary')}>
+    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => cn(tabClass, isActive && 'font-semibold text-foreground')}>
       {({ isActive }) => (
         <>
           <TabIcon icon={item.icon} active={isActive} />
@@ -169,12 +166,12 @@ function BottomNav({ items }: { items: NavItem[] }) {
       <nav
         aria-label="Main (mobile)"
         data-keyboard={keyboardOpen ? 'open' : undefined}
-        className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-dock backdrop-blur-md data-[keyboard=open]:invisible md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-dock backdrop-blur-md data-[keyboard=open]:invisible md:hidden"
       >
         <div className="mx-auto flex h-(--bottom-nav-height) max-w-lg items-stretch px-1">
           {tabs.slice(0, 2).map(tab)}
-          <Link to="/expenses/new" aria-label="Add expense" className={cn(tabClass, 'text-primary')}>
-            <span className="inline-flex h-8 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_2px_6px_oklch(0.35_0.07_170/0.35)] transition-transform duration-150 group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-active:scale-90">
+          <Link to="/expenses/new" aria-label="Add expense" className={cn(tabClass, 'text-foreground')}>
+            <span className="inline-flex h-8 w-14 items-center justify-center rounded-full bg-action text-action-foreground transition-transform duration-150 group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-active:scale-90">
               <Plus className="size-5" strokeWidth={2.5} aria-hidden="true" />
             </span>
             <span aria-hidden="true" className="font-semibold">
@@ -182,7 +179,7 @@ function BottomNav({ items }: { items: NavItem[] }) {
             </span>
           </Link>
           {tabs.slice(2).map(tab)}
-          <button type="button" onClick={() => setMoreOpen(true)} className={cn(tabClass, moreActive && 'font-semibold text-primary')}>
+          <button type="button" onClick={() => setMoreOpen(true)} className={cn(tabClass, moreActive && 'font-semibold text-foreground')}>
             <TabIcon icon={Menu} active={moreActive} />
             More
           </button>
@@ -200,11 +197,11 @@ function BottomNav({ items }: { items: NavItem[] }) {
                 className={({ isActive }) =>
                   cn(
                     'flex min-h-[4.5rem] flex-col justify-between gap-2 rounded-xl border bg-card p-3 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    isActive ? 'border-primary/30 bg-primary-soft text-primary-soft-foreground' : 'hover:bg-surface-muted',
+                    isActive ? 'border-foreground font-semibold' : 'hover:bg-surface-muted',
                   )
                 }
               >
-                <Icon className="size-5 text-primary" aria-hidden="true" />
+                <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
                 <span className="flex items-center justify-between gap-1">
                   {item.label}
                   {item.placeholder && <span className="text-xs font-normal text-muted-foreground">Coming later</span>}
@@ -270,11 +267,11 @@ function AppFrameContent() {
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card md:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-sidebar md:flex">
         <div className="flex h-14 shrink-0 items-center px-5">
           <Brand />
         </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 py-2">
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-3">
           {NAV_GROUPS.map((group) => {
             const groupItems = items.filter((i) => i.group === group);
             if (groupItems.length === 0) return null;
@@ -294,24 +291,27 @@ function AppFrameContent() {
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-10 flex h-[calc(var(--mobile-header-height)+env(safe-area-inset-top))] items-center justify-between border-b bg-card/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
+        <header className="sticky top-0 z-10 flex h-[calc(var(--mobile-header-height)+env(safe-area-inset-top))] items-center justify-between border-b bg-background/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
           <Brand />
-          <button
-            type="button"
-            onClick={shortcuts.openQuickLookup}
-            aria-label="Product lookup"
-            className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Search className="size-5" aria-hidden="true" />
-          </button>
+          <div className="-mr-2 flex items-center">
+            <ThemeSwitch />
+            <button
+              type="button"
+              onClick={shortcuts.openQuickLookup}
+              aria-label="Product lookup"
+              className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Search className="size-5" aria-hidden="true" />
+            </button>
+          </div>
         </header>
         {/* Tablet / desktop: quick actions and their keyboard shortcuts, on the right. */}
-        <header className="sticky top-0 z-10 hidden h-14 items-center justify-end gap-2 border-b bg-card/90 px-8 backdrop-blur-md md:flex lg:px-10">
+        <header className="sticky top-0 z-10 hidden h-14 items-center justify-end gap-2 border-b bg-background/90 px-8 backdrop-blur-md md:flex lg:px-10">
           <button
             type="button"
             onClick={shortcuts.openQuickLookup}
             aria-keyshortcuts={shortcuts.desktop ? 'F4' : undefined}
-            className="flex h-9 w-56 items-center gap-2 rounded-lg border bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-64"
+            className="flex h-9 w-56 items-center gap-2 rounded-lg border bg-surface-muted px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-64"
           >
             <Search className="size-4" aria-hidden="true" />
             Product lookup
@@ -320,7 +320,7 @@ function AppFrameContent() {
           <Link
             to="/expenses/new"
             aria-keyshortcuts={shortcuts.desktop ? 'F2' : undefined}
-            className="flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-[0_1px_2px_oklch(0.3_0.06_170/0.25),inset_0_1px_0_oklch(1_0_0/0.12)] transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex h-9 items-center gap-2 rounded-lg bg-action px-3 text-sm font-semibold text-action-foreground transition-[background-color,transform] duration-150 hover:bg-action-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <Plus className="size-4" strokeWidth={2.5} aria-hidden="true" />
             Add expense
@@ -338,6 +338,7 @@ function AppFrameContent() {
               <Keyboard className="size-[1.125rem]" aria-hidden="true" />
             </button>
           )}
+          <ThemeSwitch className="-mr-1.5" />
         </header>
         <div className="flex flex-1">
           <main className="pb-bottom-nav min-w-0 flex-1 px-4 pt-5 md:px-8 md:pb-12 md:pt-8 lg:px-10">

@@ -88,7 +88,7 @@ export function PeriodSelector({
                 onClick={() => state.set({ period: value })}
                 className={cn(
                   'inline-flex min-h-10 items-center rounded-lg px-3 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  active ? 'bg-card font-semibold text-foreground shadow-card' : 'font-medium text-muted-foreground hover:text-foreground',
+                  active ? 'bg-segment font-semibold text-foreground shadow-card' : 'font-medium text-muted-foreground hover:text-foreground',
                 )}
               >
                 {label}
@@ -97,7 +97,7 @@ export function PeriodSelector({
           })}
         </div>
         {resolved && (
-          <p className="figure inline-flex w-fit items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-card">
+          <p className="figure inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarRange className="size-3.5" aria-hidden="true" />
             {resolved.preset === 'all_time' ? 'All recorded transactions' : `${formatDate(resolved.from)} – ${formatDate(resolved.to)}`}
           </p>

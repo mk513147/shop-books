@@ -112,7 +112,7 @@ export function MultiSelect({
       type="button"
       disabled={disabled}
       onClick={() => add(o.id)}
-      className="inline-flex h-10 items-center gap-1 rounded-full border border-input bg-card px-3.5 text-sm font-medium transition-[background-color,border-color,transform] duration-150 hover:border-primary/40 hover:bg-primary-soft/60 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-9"
+      className="inline-flex h-10 items-center gap-1 rounded-lg border border-input bg-card px-3.5 text-sm font-medium transition-[background-color,border-color,transform] duration-150 hover:border-primary/40 hover:bg-primary-soft/60 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-9"
     >
       <Plus className="size-3.5 text-muted-foreground" aria-hidden="true" />
       {o.name}
@@ -132,12 +132,12 @@ export function MultiSelect({
           return (
             <li
               key={sid}
-              className="inline-flex h-10 animate-fade-in items-center gap-1.5 rounded-full border border-primary/40 bg-primary-soft pl-3.5 pr-1 text-sm font-semibold text-primary-soft-foreground md:h-9"
+              className="inline-flex h-10 animate-fade-in items-center gap-1.5 rounded-lg border border-primary/40 bg-primary-soft pl-3.5 pr-1 text-sm font-semibold text-primary-soft-foreground md:h-9"
             >
               <span>{name}</span>
               {o && !o.isActive && <span className="text-xs text-muted-foreground">(archived)</span>}
               {firstBadge && index === 0 && selected.length > 1 && (
-                <span className="rounded-full bg-card px-1.5 text-[11px] font-medium text-muted-foreground">{firstBadge}</span>
+                <span className="rounded bg-card px-1.5 text-[11px] font-medium text-muted-foreground">{firstBadge}</span>
               )}
               <button
                 type="button"

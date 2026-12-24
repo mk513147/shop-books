@@ -56,7 +56,7 @@ export function TrendChart({ points, highlightFrom }: { points: TrendPoint[]; hi
         <div className="relative pt-5">
           {/* Scale: the highest month, so the bars can be read without hovering. */}
           {maxPoint && max > 0n && (
-            <p className="figure absolute left-0 top-0 text-[0.6875rem] text-muted-foreground" aria-hidden="true">
+            <p className="figure absolute left-0 top-0 text-xs text-muted-foreground" aria-hidden="true">
               {formatInr(maxPoint.amount)}
             </p>
           )}
@@ -77,13 +77,13 @@ export function TrendChart({ points, highlightFrom }: { points: TrendPoint[]; hi
                   >
                     <span
                       className={cn(
-                        'block w-full max-w-11 origin-bottom animate-grow-y rounded-t-md transition-[background-color,opacity] duration-150',
-                        inPeriod ? 'bg-primary group-hover:bg-primary-hover' : 'bg-primary/30 group-hover:bg-primary/45',
+                        'block w-full max-w-11 origin-bottom animate-grow-y rounded-t-sm transition-[background-color,opacity] duration-150',
+                        inPeriod ? 'bg-primary group-hover:bg-primary-hover' : 'bg-surface-strong group-hover:bg-input-hover',
                       )}
                       style={{ height: p.amount === '0.00' ? '2px' : `${Math.max(pct, 1.5)}%`, animationDelay: `${i * 40}ms` }}
                     />
                   </button>
-                  <span className={cn('h-6 pt-1.5 text-[0.6875rem]', inPeriod ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+                  <span className={cn('h-6 pt-1.5 text-xs', inPeriod ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
                     {monthName(p.month)}
                   </span>
                   {/* Tooltip (hover and keyboard focus). */}
@@ -149,9 +149,9 @@ export function BarList({ items, empty = 'Nothing recorded in this period.' }: {
               {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
             </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
+          <div className="h-1.5 overflow-hidden rounded-sm bg-surface-muted" aria-hidden="true">
             <div
-              className="h-1.5 origin-left animate-grow-x rounded-full bg-primary"
+              className="h-1.5 origin-left animate-grow-x rounded-sm bg-primary"
               style={{ width: `${i.amount === '0.00' ? 0 : Math.max(share(i.amount, max), 1)}%`, animationDelay: `${Math.min(index, 10) * 30}ms` }}
             />
           </div>
@@ -165,7 +165,7 @@ export interface CompositionPart {
   key: string;
   label: string;
   amount: string;
-  /** jade = paid (soft jade = paid later), amber = still owed, blue = neutral. */
+  /** blue = paid (soft blue = paid later), amber = still owed, violet = neutral. */
   tone: 'accent' | 'accentSoft' | 'warning' | 'info';
 }
 
@@ -180,7 +180,7 @@ export function CompositionBar({ total, parts }: { total: string; parts: Composi
   const whole = toPaise(total);
   return (
     <div className="space-y-3">
-      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-sm bg-surface-muted" aria-hidden="true">
         {whole > 0n &&
           parts.map((p, i) =>
             p.amount === '0.00' ? null : (
@@ -196,7 +196,7 @@ export function CompositionBar({ total, parts }: { total: string; parts: Composi
         {parts.map((p) => (
           <div key={p.key} className="flex items-baseline justify-between gap-3 py-2 text-sm">
             <dt className="flex min-w-0 items-center gap-2 text-muted-foreground">
-              <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', PART_FILL[p.tone])} />
+              <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-[2px]', PART_FILL[p.tone])} />
               {p.label}
             </dt>
             <dd className={cn('figure shrink-0 font-semibold', p.tone === 'warning' && p.amount !== '0.00' && 'text-warning')}>{formatInr(p.amount)}</dd>

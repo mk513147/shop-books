@@ -1,29 +1,43 @@
 import { LockKeyhole } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/layout/AppShell';
+import { ThemeSwitch } from '@/components/ui/theme-switch';
 
-/** Centred single-card screen for sign-in and password changes (outside the app shell). */
+/**
+ * Sign-in and password changes (outside the app shell). Desktop: one flat colour field with the
+ * name set large, beside the form. Phones: the form alone, under a small mark.
+ */
 export function AuthLayout({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
-      {/* One quiet wash of the accent at the top: depth without decoration. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(60%_100%_at_50%_0%,oklch(0.93_0.04_170/0.7),transparent)]"
-      />
-      <div className="relative w-full max-w-[25rem] animate-rise-in space-y-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <BrandMark className="size-11 rounded-xl [&_svg]:size-5" />
-          <span className="text-lg font-semibold tracking-[-0.02em]">Shop-Books</span>
+    <main className="grid min-h-dvh bg-background lg:grid-cols-2">
+      <div className="hidden flex-col justify-between bg-poster p-12 text-poster-foreground lg:flex xl:p-16">
+        <p className="flex items-center gap-2 text-[0.9375rem] font-medium">
+          <LockKeyhole className="size-4" aria-hidden="true" />
+          Private to the shop · secure connection
+        </p>
+        <span className="-ml-1 text-[clamp(5rem,10.5vw,11rem)] leading-[0.86] font-semibold tracking-[-0.065em]">
+          Shop-
+          <br />
+          Books
+        </span>
+      </div>
+
+      <div className="flex min-w-0 flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-10">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-2.5 lg:invisible">
+            <BrandMark />
+            <span className="text-lg font-semibold tracking-[-0.04em]">Shop-Books</span>
+          </span>
+          <ThemeSwitch className="-mr-1.5" />
         </div>
-        <div className="rounded-2xl border bg-card p-5 shadow-[0_1px_2px_oklch(0.25_0.02_250/0.05),0_12px_32px_oklch(0.25_0.02_250/0.06)] sm:p-7">
-          <div className="mb-5 space-y-1.5">
-            <h1 className="text-xl font-semibold tracking-[-0.02em]">{title}</h1>
-            <div className="text-sm text-muted-foreground">{description}</div>
+        <div className="mx-auto flex w-full max-w-[25rem] flex-1 animate-rise-in flex-col justify-center py-8">
+          <div className="mb-8 space-y-3">
+            <h1 className="text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.045em]">{title}</h1>
+            <div className="text-[0.9375rem] text-muted-foreground">{description}</div>
           </div>
           {children}
         </div>
-        <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+        <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground lg:hidden">
           <LockKeyhole className="size-3.5" aria-hidden="true" />
           Private to the shop · secure connection
         </p>

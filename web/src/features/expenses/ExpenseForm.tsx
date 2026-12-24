@@ -199,7 +199,7 @@ function Group({ title, hint, className, children }: { title: string; hint?: str
 
 /** A tappable choice (brand, supplier, payment method); selected = aria-checked / aria-pressed. */
 const CHIP =
-  'inline-flex min-h-11 items-center rounded-full border border-input bg-card px-4 text-sm lg:min-h-9 lg:px-3 font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-primary-soft aria-checked:text-primary-soft-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
+  'inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm lg:min-h-9 lg:px-3 font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-primary-soft aria-checked:text-primary-soft-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
 
 /** Larger, easier controls on phones and tablets (48px tall, 16px text); compact on desktop. */
 const BIG_CONTROL = 'h-12 text-base md:h-12 md:text-base lg:h-10';
@@ -1093,7 +1093,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                         className={cn(
                           'min-h-12 rounded-lg px-2 text-base leading-tight lg:min-h-10 lg:px-1 lg:text-sm transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           status === o.value
-                            ? 'bg-card font-semibold text-primary-soft-foreground shadow-card ring-2 ring-primary'
+                            ? 'bg-segment font-semibold text-foreground ring-2 ring-primary'
                             : 'font-medium text-muted-foreground hover:text-foreground',
                         )}
                       >
@@ -1450,10 +1450,10 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                     data-testid="payment-badge"
                     className={cn(
                       'flex animate-fade-in items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm max-xl:hidden font-semibold ring-1 ring-inset',
-                      remainingDue === 0n ? 'bg-primary-soft text-primary-soft-foreground ring-primary/15' : 'bg-warning-soft text-foreground ring-warning-strong/30',
+                      remainingDue === 0n ? 'bg-success-soft text-success-soft-foreground ring-success/20' : 'bg-warning-soft text-foreground ring-warning-strong/30',
                     )}
                   >
-                    <span aria-hidden="true" className={cn('size-2 rounded-full', remainingDue === 0n ? 'bg-primary' : 'bg-warning-strong')} />
+                    <span aria-hidden="true" className={cn('size-2 rounded-full', remainingDue === 0n ? 'bg-success' : 'bg-warning-strong')} />
                     {remainingDue === 0n ? 'Fully paid' : 'Payment pending'}
                   </p>
                 )}

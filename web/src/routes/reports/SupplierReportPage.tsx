@@ -39,7 +39,7 @@ export function SupplierReportPage() {
           <option value="active">Active suppliers</option>
           <option value="archived">Archived suppliers</option>
         </Select>
-        <label className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-card px-3 text-sm shadow-card transition-colors hover:border-[oklch(0.8_0.01_245)] md:h-10">
+        <label className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-card px-3 text-sm shadow-card transition-colors hover:border-input-hover md:h-10">
           <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={outstandingOnly} onChange={(e) => period.set({ outstandingOnly: e.target.checked ? 'true' : '' })} />
           Only suppliers still owed money
         </label>
@@ -51,7 +51,7 @@ export function SupplierReportPage() {
         <div className={cn('space-y-5', report.isPlaceholderData && 'opacity-60')}>
           <div className="space-y-3">
             <SectionHeading title="Current balances" kind="current" />
-            <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6 lg:grid-cols-4">
               <StatTile label="Payable now" amount={r.totals.payable} tone={r.totals.payable !== '0.00' ? 'warning' : 'muted'} hint={`${r.totals.suppliers} supplier(s) listed`} />
               <StatTile label="Unallocated payments" amount={r.totals.unallocated} tone="info" />
               <StatTile label="Paid at purchase" amount={r.totals.directPayments} hint="All active bills" />
@@ -60,7 +60,7 @@ export function SupplierReportPage() {
           </div>
           <div className="space-y-3">
             <SectionHeading title={r.period.preset === 'all_time' ? 'All recorded activity' : `Activity: ${r.period.label}`} kind="period" />
-            <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6 lg:grid-cols-4">
               <StatTile label="Supplier expenses" amount={r.totals.periodExpenses} />
               <StatTile label="Supplier payments" amount={r.totals.periodPayments} hint="Not counted as expenses" />
             </div>

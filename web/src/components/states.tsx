@@ -172,13 +172,13 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex animate-fade-in flex-col items-center gap-2 rounded-xl border border-dashed border-input bg-card/70 px-6 py-12 text-center">
+    <div className="flex animate-fade-in flex-col items-center gap-2 rounded-xl border border-dashed border-input px-6 py-12 text-center">
       {Icon && (
-        <span className="mb-2 inline-flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary ring-1 ring-primary/10">
+        <span className="mb-2 inline-flex size-12 items-center justify-center rounded-xl bg-surface-muted text-foreground">
           <Icon className="size-5" aria-hidden="true" />
         </span>
       )}
-      <p className="text-[0.9375rem] font-semibold">{title}</p>
+      <p className="text-lg font-semibold tracking-[-0.02em]">{title}</p>
       {children && <div className="max-w-sm text-sm text-muted-foreground">{children}</div>}
       {action && <div className="mt-3">{action}</div>}
     </div>

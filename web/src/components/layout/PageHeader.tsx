@@ -30,8 +30,15 @@ export function PageHeader({
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0 space-y-1">
-          <h1 className="text-[1.5rem] font-semibold leading-tight tracking-[-0.022em] break-words md:text-[1.75rem]">{title}</h1>
+        <div className="min-w-0 flex-[1_1_16rem] space-y-2">
+          <h1
+            className={cn(
+              'text-[2rem] font-semibold leading-[1.08] tracking-[-0.04em] break-words md:text-[2.75rem]',
+              compact && 'lg:text-2xl lg:tracking-[-0.03em]',
+            )}
+          >
+            {title}
+          </h1>
           {description && <div className="text-sm text-muted-foreground md:text-[0.9375rem]">{description}</div>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
@@ -43,9 +50,9 @@ export function PageHeader({
 /** Max-width wrapper so pages have consistent widths: `narrow` for forms/details, `wide` for lists,
  * `entry` for quick data entry (as `medium`, but the whole screen on desktop). */
 export function Page({ width = 'wide', children }: { width?: 'narrow' | 'medium' | 'wide' | 'entry'; children: ReactNode }) {
-  const max = width === 'narrow' ? 'max-w-2xl' : width === 'medium' ? 'max-w-4xl' : 'max-w-6xl';
+  const max = width === 'narrow' ? 'max-w-2xl' : width === 'medium' ? 'max-w-4xl' : 'max-w-7xl';
   if (width === 'entry') return <div className="mx-auto w-full max-w-4xl space-y-5 md:space-y-7 lg:-mt-4 lg:max-w-[100rem] lg:space-y-3">{children}</div>;
-  return <div className={`mx-auto w-full ${max} space-y-5 md:space-y-7`}>{children}</div>;
+  return <div className={`mx-auto w-full ${max} space-y-6 md:space-y-9`}>{children}</div>;
 }
 
 /** Titled group inside a page ("Current balances", "Payment history"). */
@@ -66,8 +73,8 @@ export function PageSection({
     <section className={className ? `space-y-3 ${className}` : 'space-y-3'}>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-[-0.01em]">{title}</h2>
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+          <h2 className="text-xl font-semibold tracking-[-0.025em]">{title}</h2>
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
         {actions}
       </div>

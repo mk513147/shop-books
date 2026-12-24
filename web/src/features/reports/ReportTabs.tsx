@@ -13,21 +13,21 @@ export const REPORT_TABS = [
   { to: '/reports/monthly', label: 'Monthly summary' },
 ] as const;
 
-/** Report navigation: a horizontally scrollable pill row on phones (inside its own container only). */
+/** Report navigation: a horizontally scrollable row of underlined tabs on phones (inside its own container only). */
 export function ReportTabs() {
   const { user } = useAuth();
   const tabs = [...REPORT_TABS, ...(user?.role === 'owner' ? [{ to: '/reports/email', label: 'Monthly e-mail' }] : [])];
   return (
     <nav aria-label="Reports" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
-      <ul className="flex w-max gap-1 rounded-xl bg-surface-muted p-1 md:w-fit md:max-w-full md:flex-wrap">
+      <ul className="flex w-max min-w-full gap-5 border-b md:gap-6">
         {tabs.map((t) => (
           <li key={t.to}>
             <NavLink
               to={t.to}
               className={({ isActive }) =>
                 cn(
-                  'inline-flex h-10 items-center rounded-lg px-3.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  isActive ? 'bg-card font-semibold text-foreground shadow-card' : 'font-medium text-muted-foreground hover:text-foreground',
+                  '-mb-px inline-flex h-11 items-center border-b-2 text-[0.9375rem] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  isActive ? 'border-foreground font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
                 )
               }
             >

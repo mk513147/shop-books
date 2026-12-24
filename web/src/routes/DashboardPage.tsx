@@ -1,9 +1,8 @@
-import { ArrowRight, BarChart3, ChevronRight, HandCoins, Plus, Truck, Users, Wallet, WalletCards, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BarChart3, HandCoins, Plus, Truck, Users, Wallet, WalletCards, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { StatTile } from '@/components/finance/StatTile';
 import { Page, PageHeader } from '@/components/layout/PageHeader';
 import { ErrorState, LoadingState } from '@/components/states';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/auth-context';
 import { CompositionBar, TrendChart } from '@/features/reports/charts';
 import { PeriodSelector, usePeriodParams } from '@/features/reports/PeriodSelector';
@@ -14,28 +13,25 @@ import { TIME_ZONE } from '@/lib/dates';
 import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
+/** Block of figures under a ruled line. */
+const RULED = 'min-w-0 border-t border-foreground pt-4';
+const BLOCK_TITLE = 'text-base font-semibold tracking-[-0.015em]';
+const TEXT_LINK = 'group inline-flex min-h-9 items-center gap-1 text-sm font-medium text-primary hover:underline';
+
 function QuickAction({ to, icon: Icon, title, text, primary }: { to: string; icon: LucideIcon; title: string; text: string; primary?: boolean }) {
   return (
     <Link
       to={to}
       className={cn(
-        'surface-interactive group flex min-h-16 items-center gap-3 rounded-xl border p-3 shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:p-3.5',
-        primary ? 'border-primary bg-primary text-primary-foreground hover:bg-primary-hover' : 'bg-card',
+        'group flex min-h-16 items-center gap-3 rounded-xl p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:p-4',
+        primary ? 'bg-action text-action-foreground hover:bg-action-hover' : 'bg-surface-muted hover:bg-surface-strong',
       )}
     >
-      <span
-        className={cn(
-          'inline-flex size-10 shrink-0 items-center justify-center rounded-lg',
-          primary ? 'bg-white/15 text-primary-foreground' : 'bg-primary-soft text-primary',
-        )}
-      >
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
+      <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
-        <span className={cn('block truncate text-xs', primary ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{text}</span>
+        <span className={cn('block truncate text-xs', primary ? 'opacity-75' : 'text-muted-foreground')}>{text}</span>
       </span>
-      <ChevronRight className="hidden size-4 shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
     </Link>
   );
 }
@@ -61,7 +57,7 @@ export function DashboardPage() {
         title="Dashboard"
         description={
           <>
-            {user ? `Welcome, ${user.name}.` : null} <span className="text-muted-foreground/80">{todayLabel()}</span>
+            {user ? `Welcome, ${user.name}.` : null} <span>{todayLabel()}</span>
           </>
         }
       />
@@ -79,63 +75,49 @@ export function DashboardPage() {
       {dashboard.isError && <ErrorState title="Could not load the dashboard" error={dashboard.error} onRetry={() => void dashboard.refetch()} />}
 
       {d && (
-        <div className={cn('space-y-7 transition-opacity duration-200 md:space-y-8', dashboard.isPlaceholderData && 'opacity-60')}>
-          <section className="space-y-3">
+        <div className={cn('space-y-10 transition-opacity duration-200 md:space-y-14', dashboard.isPlaceholderData && 'opacity-60')}>
+          <section className="space-y-5">
             <SectionHeading title={`Activity: ${d.period.label}`} kind="period" />
-            <div className="grid gap-3 md:gap-4 lg:grid-cols-5">
-              <Card className="lg:col-span-3">
-                <CardHeader className="pb-1">
-                  <CardTitle>Expenses</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-1.5">
-                    <p className="figure text-[2rem] font-semibold leading-none tracking-[-0.025em] md:text-[2.5rem]">{formatInr(d.expenses.amount)}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {d.expenses.count} expense{d.expenses.count === 1 ? '' : 's'}
-                      {d.expenses.voidedCount > 0 && ` · ${d.expenses.voidedCount} voided (not counted)`}
-                    </p>
-                    <ChangeNote change={d.expenses.changePercent} previous={d.expenses.previous?.amount ?? null} />
-                  </div>
-                  <CompositionBar
-                    total={d.expenses.amount}
-                    parts={[
-                      { key: 'paid', label: 'Paid at purchase', amount: d.expenses.paidAtPurchase, tone: 'accent' },
-                      { key: 'settled', label: 'Settled by later supplier payments', amount: d.expenses.settledByPayments, tone: 'accentSoft' },
-                      { key: 'due', label: 'Still payable on these expenses', amount: d.expenses.outstanding, tone: 'warning' },
-                    ]}
-                  />
-                  <p className="text-xs text-muted-foreground">Supplier payments settle expenses; they are never counted as extra expenses.</p>
-                </CardContent>
-              </Card>
+            <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
+              <div className={cn(RULED, '@container space-y-6 lg:col-span-7')}>
+                <h3 className={BLOCK_TITLE}>Expenses</h3>
+                <div className="space-y-3">
+                  <p className="figure -ml-0.5 text-[clamp(2rem,13cqi,5.25rem)] font-semibold leading-none tracking-[-0.055em]">
+                    {formatInr(d.expenses.amount)}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {d.expenses.count} expense{d.expenses.count === 1 ? '' : 's'}
+                    {d.expenses.voidedCount > 0 && ` · ${d.expenses.voidedCount} voided (not counted)`}
+                  </p>
+                  <ChangeNote change={d.expenses.changePercent} previous={d.expenses.previous?.amount ?? null} />
+                </div>
+                <CompositionBar
+                  total={d.expenses.amount}
+                  parts={[
+                    { key: 'paid', label: 'Paid at purchase', amount: d.expenses.paidAtPurchase, tone: 'accent' },
+                    { key: 'settled', label: 'Settled by later supplier payments', amount: d.expenses.settledByPayments, tone: 'accentSoft' },
+                    { key: 'due', label: 'Still payable on these expenses', amount: d.expenses.outstanding, tone: 'warning' },
+                  ]}
+                />
+                <p className="text-xs text-muted-foreground">Supplier payments settle expenses; they are never counted as extra expenses.</p>
+              </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:col-span-2 lg:grid-cols-1">
-                <Card>
-                  <CardHeader className="flex-row items-center justify-between gap-2 pb-1">
-                    <CardTitle>Supplier payments</CardTitle>
-                    <span className="inline-flex size-8 items-center justify-center rounded-lg bg-surface-muted text-muted-foreground">
-                      <Wallet className="size-4" aria-hidden="true" />
-                    </span>
-                  </CardHeader>
-                  <CardContent className="space-y-1">
-                    <p className="figure text-2xl font-semibold tracking-tight">{formatInr(d.supplierPaymentsInPeriod.amount)}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {d.supplierPaymentsInPeriod.count} payment{d.supplierPaymentsInPeriod.count === 1 ? '' : 's'} to suppliers
-                    </p>
-                    <Link to="/supplier-payments" className="group inline-flex min-h-9 items-center gap-1 text-sm font-medium text-primary hover:underline">
-                      All supplier payments
-                      <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-                    </Link>
-                  </CardContent>
-                </Card>
+              <div className="grid content-start gap-10 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
+                <div className={cn(RULED, 'space-y-2')}>
+                  <h3 className={BLOCK_TITLE}>Supplier payments</h3>
+                  <p className="figure text-[2rem] leading-tight font-semibold tracking-[-0.04em]">{formatInr(d.supplierPaymentsInPeriod.amount)}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {d.supplierPaymentsInPeriod.count} payment{d.supplierPaymentsInPeriod.count === 1 ? '' : 's'} to suppliers
+                  </p>
+                  <Link to="/supplier-payments" className={TEXT_LINK}>
+                    All supplier payments
+                    <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                  </Link>
+                </div>
 
-                <Card>
-                  <CardHeader className="flex-row items-center justify-between gap-2 pb-1">
-                    <CardTitle>Customer entries</CardTitle>
-                    <span className="inline-flex size-8 items-center justify-center rounded-lg bg-surface-muted text-muted-foreground">
-                      <HandCoins className="size-4" aria-hidden="true" />
-                    </span>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-4">
+                <div className={cn(RULED, 'space-y-3')}>
+                  <h3 className={BLOCK_TITLE}>Customer entries</h3>
+                  <div className="grid grid-cols-2 gap-6">
                     <div>
                       <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
                         <span aria-hidden="true" className="size-1.5 rounded-full bg-warning-strong" />
@@ -152,15 +134,15 @@ export function DashboardPage() {
                       <FigureRow label="Received" amount={d.customerActivity.advancesReceived} />
                       <FigureRow label="Refunded" amount={d.customerActivity.refundsIssued} />
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
 
-          <section className="space-y-3">
+          <section className="space-y-5">
             <SectionHeading title="Current balances" kind="current" />
-            <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:gap-x-6 lg:grid-cols-4">
               <StatTile
                 label="Supplier payable"
                 icon={Truck}
@@ -193,25 +175,23 @@ export function DashboardPage() {
             <p className="text-xs text-muted-foreground">Customer dues and advances are separate balances and are never netted.</p>
           </section>
 
-          <div className="grid gap-3 md:gap-4 lg:grid-cols-2 lg:items-start">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle>Expenses by month</CardTitle>
+          <div className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-x-12">
+            <section className={cn(RULED, 'space-y-5')}>
+              <div className="space-y-0.5">
+                <h2 className={BLOCK_TITLE}>Expenses by month</h2>
                 <p className="text-xs text-muted-foreground">Last 6 months up to the end of the selected period</p>
-              </CardHeader>
-              <CardContent>
-                <TrendChart points={d.trend} highlightFrom={d.period.from} />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex-row items-center justify-between gap-2 pb-1">
-                <CardTitle>Recently recorded</CardTitle>
-                <Link to="/reports/transactions" className="group inline-flex min-h-9 items-center gap-1 text-sm font-medium text-primary hover:underline">
+              </div>
+              <TrendChart points={d.trend} highlightFrom={d.period.from} />
+            </section>
+            <section className={cn(RULED, 'space-y-2')}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className={BLOCK_TITLE}>Recently recorded</h2>
+                <Link to="/reports/transactions" className={TEXT_LINK}>
                   All transactions
                   <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                 </Link>
-              </CardHeader>
-              <CardContent>
+              </div>
+              <div>
                 {d.recentActivity.length === 0 ? (
                   <p className="py-6 text-center text-sm text-muted-foreground">Nothing recorded yet.</p>
                 ) : (
@@ -223,8 +203,8 @@ export function DashboardPage() {
                     ))}
                   </ul>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
           <GeneratedNote at={d.generatedAt} />
         </div>

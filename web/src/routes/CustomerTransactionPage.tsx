@@ -92,7 +92,7 @@ export function CustomerTransactionPage() {
             <StatusBadge status={t.status} />
           </div>
           {t.type === 'due' && t.paidAmount !== null && (
-            <div className="grid grid-cols-2 gap-2 md:gap-3">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6">
               <StatTile label="Paid so far" amount={t.paidAmount} tone={t.paidAmount !== '0.00' ? 'accent' : 'muted'} />
               <StatTile
                 label="Still due"

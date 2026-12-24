@@ -48,7 +48,7 @@ export function PurchasePriceValue({
 }) {
   if (!revealed) {
     return (
-      <span className={cn('inline-flex items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 text-xs text-muted-foreground', className)} data-testid="cost-hidden">
+      <span className={cn('inline-flex items-center gap-1 rounded-md bg-surface-muted px-2 py-0.5 text-xs text-muted-foreground', className)} data-testid="cost-hidden">
         <EyeOff className="size-3" aria-hidden="true" />
         <span aria-hidden="true">•••••</span>
         <span className="sr-only">Purchase price hidden</span>
@@ -57,7 +57,7 @@ export function PurchasePriceValue({
   }
   if (loading) return <span className={cn('text-xs text-muted-foreground', className)}>Loading…</span>;
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full bg-info-soft px-2 py-0.5 text-xs font-medium text-info figure', className)} data-testid="cost-visible">
+    <span className={cn('inline-flex items-center gap-1 rounded-md bg-info-soft px-2 py-0.5 text-xs font-medium text-info figure', className)} data-testid="cost-visible">
       <Eye className="size-3" aria-hidden="true" />
       {value ? formatInr(value) : <span className="font-normal">Not set</span>}
     </span>

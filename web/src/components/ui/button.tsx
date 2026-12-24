@@ -19,12 +19,12 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow-[0_1px_2px_oklch(0.3_0.06_170/0.25),inset_0_1px_0_oklch(1_0_0/0.12)] hover:bg-primary-hover',
+          'bg-action text-action-foreground hover:bg-action-hover',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-surface-strong',
-        soft: 'bg-primary-soft text-primary-soft-foreground hover:bg-[oklch(0.94_0.03_170)]',
-        outline: 'border border-input bg-card text-foreground shadow-card hover:border-[oklch(0.8_0.01_245)] hover:bg-surface-muted',
+        soft: 'bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft/70',
+        outline: 'border border-input bg-card text-foreground shadow-card hover:border-input-hover hover:bg-surface-muted',
         ghost: 'font-medium text-foreground hover:bg-accent',
-        destructive: 'bg-destructive text-white shadow-[0_1px_2px_oklch(0.35_0.12_27/0.25)] hover:bg-[oklch(0.49_0.18_27)]',
+        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
         link: 'h-auto px-0 font-medium text-primary underline-offset-4 hover:underline active:scale-100',
       },
       size: {

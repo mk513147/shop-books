@@ -261,7 +261,7 @@ export function ProductsPage() {
                     <th className={cn('px-3 py-3 text-right', reveal.revealed && 'bg-info-soft')}>
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 rounded uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-pressed={reveal.revealed}
                         aria-label={reveal.revealed ? 'Hide purchase prices' : 'Show purchase prices for this page'}
                         onClick={() => (reveal.revealed ? reveal.hide() : reveal.reveal())}

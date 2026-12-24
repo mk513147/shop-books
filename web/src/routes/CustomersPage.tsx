@@ -31,7 +31,7 @@ function BalanceBadges({ due, advance, archived }: { due: string; advance: strin
         </Badge>
       )}
       {!owes && !holds && !archived && (
-        <Badge tone="accent" dot>
+        <Badge tone="success" dot>
           No dues
         </Badge>
       )}
@@ -78,7 +78,7 @@ export function CustomersPage() {
       />
 
       {summary.data && (
-        <div className="grid grid-cols-2 gap-2 md:gap-3 lg:max-w-3xl">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6 lg:max-w-3xl">
           <StatTile label="Total customer dues" amount={summary.data.totalDue} tone={summary.data.totalDue !== '0.00' ? 'warning' : 'muted'} hint={`${summary.data.customersWithDue} customer(s) owe`} />
           <StatTile label="Total advances held" amount={summary.data.totalAdvance} tone={summary.data.totalAdvance !== '0.00' ? 'info' : 'muted'} hint={`${summary.data.customersWithAdvance} customer(s)`} />
         </div>

@@ -115,7 +115,7 @@ export function Dialog({
         if (e.target === e.currentTarget && pressedBackdrop.current && dismissible && open) onClose();
       }}
       className={cn(
-        'border bg-card p-0 text-card-foreground shadow-raised backdrop:bg-[oklch(0.2_0.02_250/0.45)] backdrop:backdrop-blur-[2px]',
+        'border bg-card p-0 text-card-foreground shadow-raised backdrop:bg-overlay backdrop:backdrop-blur-[2px]',
         // phone: bottom sheet, lifted above the on-screen keyboard and never taller than what is visible
         'mx-0 mt-auto mb-[var(--kb-bottom,0px)] max-h-[min(92dvh,calc(var(--vv-height,100dvh)-0.5rem))] w-full max-w-none rounded-t-2xl',
         // desktop: centred panel
@@ -134,7 +134,7 @@ export function Dialog({
           </div>
           <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-2 md:px-6 md:pt-5">
             <div className="min-w-0 space-y-1">
-              <h2 id={`${id}-title`} className="text-[1.0625rem] font-semibold tracking-[-0.01em]">
+              <h2 id={`${id}-title`} className="text-xl font-semibold tracking-[-0.025em]">
                 {content.title}
               </h2>
               {content.description && <div className="text-sm text-muted-foreground">{content.description}</div>}

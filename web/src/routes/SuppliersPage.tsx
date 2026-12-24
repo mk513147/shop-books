@@ -169,7 +169,7 @@ export function SuppliersPage() {
       />
 
       {summary.data && (
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
           <StatTile label="Total payable" amount={summary.data.totalPayable} tone={summary.data.totalPayable !== '0.00' ? 'warning' : 'muted'} />
           <StatTile label="Total payments" amount={summary.data.totalPayments} />
           <StatTile label="Unallocated payments" amount={summary.data.totalUnallocated} tone={summary.data.totalUnallocated !== '0.00' ? 'info' : 'muted'} />
@@ -177,17 +177,14 @@ export function SuppliersPage() {
             type="button"
             onClick={() => update({ balance: balance === 'payable' ? '' : 'payable', page: '' })}
             className={cn(
-              'surface-interactive relative min-w-0 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-4',
-              balance === 'payable' && 'border-primary bg-primary-soft ring-1 ring-primary',
+              'min-w-0 border-t-2 pb-1 pt-3 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              summary.data.suppliersWithPayable > 0 ? 'border-warning-strong' : 'border-input',
+              balance === 'payable' && 'border-primary bg-primary-soft hover:bg-primary-soft',
             )}
             aria-pressed={balance === 'payable'}
           >
-            <span
-              aria-hidden="true"
-              className={cn('absolute inset-y-3 left-0 w-[3px] rounded-r-full', summary.data.suppliersWithPayable > 0 ? 'bg-warning-strong' : 'bg-surface-strong')}
-            />
-            <p className="truncate text-xs font-medium text-muted-foreground">Suppliers with dues</p>
-            <p className="figure mt-1 text-lg font-semibold tracking-tight md:text-[1.375rem]">{summary.data.suppliersWithPayable}</p>
+            <p className="truncate text-[0.8125rem] font-medium text-muted-foreground">Suppliers with dues</p>
+            <p className="figure mt-1.5 text-xl font-semibold leading-tight tracking-[-0.03em] md:text-[1.75rem]">{summary.data.suppliersWithPayable}</p>
             <p className="mt-0.5 text-xs font-medium text-primary">{balance === 'payable' ? 'Showing only these' : 'Show only these'}</p>
           </button>
         </div>

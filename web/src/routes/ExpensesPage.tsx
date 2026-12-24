@@ -234,7 +234,7 @@ export function ExpensesPage() {
 
       {list.data && (
         <section aria-label="Totals" className="space-y-2">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 md:gap-x-6">
             <StatTile label="Total" amount={list.data.totals.amount} className="col-span-2 md:col-span-1" />
             <StatTile label="Paid" amount={list.data.totals.amountPaid} tone="accent" />
             <StatTile label="Outstanding" amount={list.data.totals.outstanding} tone={list.data.totals.outstanding !== '0.00' ? 'warning' : 'muted'} />

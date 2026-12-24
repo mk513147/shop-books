@@ -307,7 +307,7 @@ export function SupplierPicker({
             {filter ? (
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">{filter.kind === 'category' ? 'Category' : 'Brand'}</span>
-                <span className="inline-flex h-8 items-center gap-1 rounded-full border border-primary bg-primary-soft pl-3 pr-1 font-medium text-primary-soft-foreground">
+                <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary bg-primary-soft pl-3 pr-1 font-medium text-primary-soft-foreground">
                   <Tag className="size-3.5" aria-hidden="true" />
                   {filter.name}
                   <button
@@ -333,7 +333,7 @@ export function SupplierPicker({
                       key={`${s.kind}-${s.id}`}
                       type="button"
                       onClick={() => applyFilter(s)}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-input bg-card px-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-input bg-card px-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="text-xs text-muted-foreground">{s.kind === 'category' ? 'Category' : 'Brand'}</span>
                       <span className="font-medium">{s.name}</span>

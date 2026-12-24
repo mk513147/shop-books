@@ -19,63 +19,87 @@
 /*
  * Shop-Books design tokens (see docs/architecture.md → "Design system").
  *
- * Identity "Ledger": cool porcelain surfaces, slate ink text and one deep jade accent. Status
- * colours are reserved for meaning (amber = money still owed, red = voided / errors, blue = neutral
- * information such as advances). Components use these through Tailwind utilities (bg-card,
- * text-muted-foreground, shadow-card, …); pages never hard-code colours.
+ * Identity "Grid": premium-minimal surfaces, Swiss typography (large, tight, left-aligned headings;
+ * ruled lines instead of boxes and shadows) and one ultramarine accent. Main actions are ink on
+ * paper (light) or paper on ink (dark). Status colours are reserved for meaning (green = paid /
+ * settled, amber = money still owed, red = voided / errors, violet = neutral information such as
+ * advances). Components use these through Tailwind utilities; pages never hard-code colours.
+ *
+ * Both themes define the same names. Dark is chosen with the theme switch (lib/theme.ts), which sets
+ * the `dark` class on <html>; light is the default.
  */
 :root {
+  color-scheme: light;
+
   /* Surfaces */
-  --background: oklch(0.982 0.0025 240);
+  --background: oklch(1 0 0);
+  --sidebar: oklch(0.984 0.0015 265);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.018 255);
-  --surface-muted: oklch(0.966 0.0035 240);
-  --surface-strong: oklch(0.94 0.005 240);
-  --row-hover: oklch(0.976 0.007 170);
+  --card-foreground: oklch(0.19 0.008 265);
+  --surface-muted: oklch(0.968 0.002 265);
+  --surface-strong: oklch(0.925 0.004 265);
+  --segment: oklch(1 0 0);
+  --row-hover: oklch(0.978 0.002 265);
+  --overlay: oklch(0.18 0.01 265 / 0.42);
+  --dock: oklch(1 0 0 / 0.94);
 
   /* Text */
-  --foreground: oklch(0.21 0.018 255);
-  --muted-foreground: oklch(0.48 0.017 255);
+  --foreground: oklch(0.19 0.008 265);
+  --muted-foreground: oklch(0.48 0.012 265);
 
-  /* Accent: deep jade */
-  --primary: oklch(0.49 0.088 170);
-  --primary-hover: oklch(0.435 0.083 170);
-  --primary-foreground: oklch(0.99 0.004 170);
-  --primary-soft: oklch(0.962 0.022 170);
-  --primary-soft-foreground: oklch(0.38 0.072 170);
+  /* Main actions: ink */
+  --action: oklch(0.2 0.008 265);
+  --action-hover: oklch(0.33 0.01 265);
+  --action-foreground: oklch(0.99 0 0);
 
-  /* Brand ink (logo mark, desktop accents) */
-  --ink: oklch(0.24 0.03 200);
-  --ink-foreground: oklch(0.97 0.01 170);
+  /* Accent: ultramarine (links, selection, charts) */
+  --primary: oklch(0.49 0.22 264);
+  --primary-hover: oklch(0.42 0.2 264);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-soft: oklch(0.962 0.02 264);
+  --primary-soft-foreground: oklch(0.42 0.19 264);
+
+  /* The one flat colour field (sign-in screen) */
+  --poster: oklch(0.49 0.22 264);
+  --poster-foreground: oklch(0.99 0 0);
 
   /* Neutral roles */
-  --secondary: oklch(0.955 0.004 240);
-  --secondary-foreground: oklch(0.25 0.018 255);
-  --muted: oklch(0.966 0.0035 240);
-  --accent: oklch(0.955 0.005 240);
-  --accent-foreground: oklch(0.21 0.018 255);
+  --secondary: oklch(0.955 0.003 265);
+  --secondary-foreground: oklch(0.23 0.01 265);
+  --muted: oklch(0.968 0.002 265);
+  --accent: oklch(0.955 0.003 265);
+  --accent-foreground: oklch(0.19 0.008 265);
 
-  /* Status (text colours keep ≥ 4.5:1 on white) */
-  --destructive: oklch(0.54 0.19 27);
+  /* Status (text colours keep ≥ 4.5:1 on their surfaces, in both themes) */
+  --success: oklch(0.48 0.115 155);
+  --success-soft: oklch(0.962 0.028 155);
+  --success-soft-foreground: oklch(0.4 0.095 155);
+  --destructive: oklch(0.53 0.2 27);
+  --destructive-hover: oklch(0.46 0.18 27);
+  --destructive-foreground: oklch(0.99 0 0);
   --destructive-soft: oklch(0.966 0.018 27);
   --destructive-text: oklch(0.44 0.16 27);
-  --warning: oklch(0.54 0.12 58);
-  --warning-soft: oklch(0.973 0.03 82);
-  --warning-strong: oklch(0.74 0.15 72);
-  --info: oklch(0.5 0.11 255);
-  --info-soft: oklch(0.966 0.018 255);
+  --warning: oklch(0.52 0.125 55);
+  --warning-soft: oklch(0.972 0.032 82);
+  --warning-strong: oklch(0.75 0.16 68);
+  --info: oklch(0.5 0.17 300);
+  --info-soft: oklch(0.966 0.018 300);
 
   /* Lines and focus */
-  --border: oklch(0.918 0.005 245);
-  --input: oklch(0.87 0.007 245);
-  --ring: oklch(0.55 0.095 170);
+  --border: oklch(0.915 0.003 265);
+  --input: oklch(0.85 0.005 265);
+  --input-hover: oklch(0.7 0.008 265);
+  --ring: oklch(0.55 0.2 264);
+  --selection: oklch(0.87 0.07 264);
 
-  /* Shape and depth */
-  --radius: 0.75rem;
-  --shadow-card: 0 1px 2px oklch(0.25 0.02 250 / 0.05), 0 0 0 0 transparent;
-  --shadow-hover: 0 2px 4px oklch(0.25 0.02 250 / 0.04), 0 6px 16px oklch(0.25 0.02 250 / 0.07);
-  --shadow-raised: 0 12px 32px oklch(0.22 0.02 250 / 0.14), 0 2px 8px oklch(0.22 0.02 250 / 0.06);
-  --shadow-dock: 0 -1px 0 oklch(0.25 0.02 250 / 0.06), 0 -8px 24px oklch(0.25 0.02 250 / 0.06);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666a73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  /* Shape and depth: hairlines do the work, only floating layers cast a shadow. */
+  --radius: 0.625rem;
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-hover: 0 1px 2px oklch(0.2 0.01 265 / 0.05), 0 6px 18px oklch(0.2 0.01 265 / 0.07);
+  --shadow-raised: 0 20px 48px oklch(0.2 0.01 265 / 0.16), 0 2px 8px oklch(0.2 0.01 265 / 0.06);
+  --shadow-dock: 0 0 0 0 transparent;
 
   /* Motion: fast, decelerating; never on layout properties. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -87,6 +111,67 @@
   /* Layout */
   --bottom-nav-height: 4rem;
   --mobile-header-height: 3.5rem;
+}
+
+/* Dark: graphite, not black; lighter surfaces sit closer to the reader and colours are re-tuned, not inverted. */
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.165 0.005 265);
+  --sidebar: oklch(0.185 0.005 265);
+  --card: oklch(0.2 0.006 265);
+  --card-foreground: oklch(0.955 0.003 265);
+  --surface-muted: oklch(0.235 0.007 265);
+  --surface-strong: oklch(0.31 0.009 265);
+  --segment: oklch(0.345 0.01 265);
+  --row-hover: oklch(0.215 0.007 265);
+  --overlay: oklch(0.08 0.005 265 / 0.66);
+  --dock: oklch(0.185 0.005 265 / 0.94);
+
+  --foreground: oklch(0.955 0.003 265);
+  --muted-foreground: oklch(0.725 0.01 265);
+
+  --action: oklch(0.965 0.002 265);
+  --action-hover: oklch(0.86 0.004 265);
+  --action-foreground: oklch(0.18 0.008 265);
+
+  --primary: oklch(0.735 0.135 264);
+  --primary-hover: oklch(0.8 0.11 264);
+  --primary-foreground: oklch(0.17 0.03 264);
+  --primary-soft: oklch(0.285 0.065 264);
+  --primary-soft-foreground: oklch(0.875 0.07 264);
+
+  --poster: oklch(0.4 0.17 264);
+
+  --secondary: oklch(0.265 0.008 265);
+  --secondary-foreground: oklch(0.94 0.003 265);
+  --muted: oklch(0.235 0.007 265);
+  --accent: oklch(0.265 0.008 265);
+  --accent-foreground: oklch(0.955 0.003 265);
+
+  --success: oklch(0.785 0.135 157);
+  --success-soft: oklch(0.275 0.045 157);
+  --success-soft-foreground: oklch(0.87 0.1 157);
+  --destructive: oklch(0.745 0.145 25);
+  --destructive-hover: oklch(0.81 0.11 25);
+  --destructive-foreground: oklch(0.17 0.03 25);
+  --destructive-soft: oklch(0.265 0.055 25);
+  --destructive-text: oklch(0.86 0.08 25);
+  --warning: oklch(0.82 0.13 75);
+  --warning-soft: oklch(0.28 0.045 72);
+  --warning-strong: oklch(0.79 0.145 72);
+  --info: oklch(0.8 0.11 300);
+  --info-soft: oklch(0.285 0.06 300);
+
+  --border: oklch(0.295 0.008 265);
+  --input: oklch(0.385 0.01 265);
+  --input-hover: oklch(0.52 0.012 265);
+  --ring: oklch(0.72 0.14 264);
+  --selection: oklch(0.42 0.12 264);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6a9b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  --shadow-hover: 0 6px 18px oklch(0 0 0 / 0.35);
+  --shadow-raised: 0 24px 56px oklch(0 0 0 / 0.55), 0 0 0 1px oklch(1 0 0 / 0.05);
 }
 
 @theme inline {
@@ -103,8 +188,17 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
   --color-primary-soft-foreground: var(--primary-soft-foreground);
-  --color-ink: var(--ink);
-  --color-ink-foreground: var(--ink-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-segment: var(--segment);
+  --color-overlay: var(--overlay);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-foreground: var(--action-foreground);
+  --color-poster: var(--poster);
+  --color-poster-foreground: var(--poster-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -112,6 +206,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-soft: var(--destructive-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
@@ -120,6 +216,7 @@
   --color-info-soft: var(--info-soft);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-input-hover: var(--input-hover);
   --color-ring: var(--ring);
 
   --radius-sm: calc(var(--radius) - 6px);
@@ -226,8 +323,6 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    /* Open digits and a friendlier "a"; numbers line up where it matters via .figure. */
-    font-feature-settings: 'cv11', 'ss01';
     text-rendering: optimizeLegibility;
     /* The page stops scrolling while a dialog is open (below). Keep the scrollbar's space reserved
        so the page never shifts sideways when a dialog opens or closes (phones use overlay
@@ -244,7 +339,7 @@
     text-wrap: balance;
   }
   ::selection {
-    background: oklch(0.88 0.06 170);
+    background: var(--selection);
   }
   /* Content of a dialog opened as a sheet must not scroll the page behind it. */
   body:has(dialog[open]) {
@@ -308,21 +403,18 @@
   /* Money and other figures line up in columns. */
   .figure {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum', 'cv11', 'ss01';
-    letter-spacing: -0.011em;
+    letter-spacing: -0.015em;
   }
   /* Space for the fixed phone bottom navigation and the device's safe area. */
   .pb-bottom-nav {
     padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 1.5rem);
   }
 
-  /* Small uppercase label above a group of figures ("CURRENT BALANCES"). */
+  /* Small quiet label above a group of figures ("Current balances"). */
   .eyebrow {
-    font-size: 0.6875rem;
-    line-height: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 500;
     color: var(--muted-foreground);
   }
 
@@ -337,11 +429,20 @@
   @media (hover: hover) {
     .surface-interactive:hover {
       box-shadow: var(--shadow-hover);
-      border-color: oklch(0.88 0.008 245);
+      border-color: var(--input-hover);
     }
   }
   .surface-interactive:active {
     transform: scale(0.992);
+  }
+
+  /* Native select with our own chevron (the browser's sits against the edge). */
+  .select-chevron {
+    appearance: none;
+    background-image: var(--chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
   }
 
   /* ---------- Callouts: inline messages inside forms and pages ---------- */
@@ -355,32 +456,40 @@
   }
   .callout-danger {
     background: var(--destructive-soft);
-    border-color: oklch(0.54 0.19 27 / 0.2);
+    border-color: color-mix(in oklab, var(--destructive) 22%, transparent);
     color: var(--destructive-text);
   }
   .callout-warning {
     background: var(--warning-soft);
-    border-color: oklch(0.74 0.15 72 / 0.35);
+    border-color: color-mix(in oklab, var(--warning-strong) 38%, transparent);
     color: var(--foreground);
   }
   .callout-info {
     background: var(--info-soft);
-    border-color: oklch(0.5 0.11 255 / 0.15);
+    border-color: color-mix(in oklab, var(--info) 22%, transparent);
     color: var(--foreground);
   }
   .callout-success {
-    background: var(--primary-soft);
-    border-color: oklch(0.49 0.088 170 / 0.2);
-    color: var(--primary-soft-foreground);
+    background: var(--success-soft);
+    border-color: color-mix(in oklab, var(--success) 24%, transparent);
+    color: var(--success-soft-foreground);
   }
 
   /* ---------- Data tables (desktop lists and reports) ---------- */
   .table-shell {
     overflow-x: auto;
-    border-radius: var(--radius-xl);
-    border: 1px solid var(--border);
-    background: var(--card);
-    box-shadow: var(--shadow-card);
+    border-top: 1px solid var(--foreground);
+    border-bottom: 1px solid var(--border);
+  }
+  /* Ruled, open tables: the first and last columns line up with the page's text edge. */
+  .table-shell .data-table tr > * {
+    padding-inline: 0.625rem !important;
+  }
+  .table-shell .data-table tr > :first-child {
+    padding-left: 0.5rem !important;
+  }
+  .table-shell .data-table tr > :last-child {
+    padding-right: 0.5rem !important;
   }
   .data-table {
     width: 100%;
@@ -390,15 +499,12 @@
     border-spacing: 0;
   }
   .data-table > thead {
-    background: var(--surface-muted);
     text-align: left;
   }
   .data-table > thead th {
-    font-size: 0.6875rem;
-    line-height: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 500;
     color: var(--muted-foreground);
     white-space: nowrap;
     border-bottom: 1px solid var(--border);
@@ -417,8 +523,7 @@
   }
   .data-table > tfoot td,
   .data-table > tfoot th {
-    border-top: 1px solid var(--border);
-    background: var(--surface-muted);
+    border-top: 1px solid var(--foreground);
     font-weight: 600;
   }
 
@@ -454,7 +559,7 @@
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
     margin-inline: -1rem;
     padding: 0.75rem 1rem;
-    background: oklch(1 0 0 / 0.94);
+    background: var(--dock);
     border-top: 1px solid var(--border);
     box-shadow: var(--shadow-dock);
     backdrop-filter: saturate(1.4) blur(10px);

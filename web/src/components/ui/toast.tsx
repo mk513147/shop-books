@@ -114,7 +114,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 aria-hidden="true"
                 className={cn(
                   'absolute inset-y-0 left-0 w-1',
-                  t.tone === 'success' && 'bg-primary',
+                  t.tone === 'success' && 'bg-success',
                   t.tone === 'error' && 'bg-destructive',
                   t.tone === 'info' && 'bg-info',
                 )}
@@ -122,7 +122,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <span
                 className={cn(
                   'mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-full',
-                  t.tone === 'success' && 'bg-primary-soft text-primary',
+                  t.tone === 'success' && 'bg-success-soft text-success',
                   t.tone === 'error' && 'bg-destructive-soft text-destructive',
                   t.tone === 'info' && 'bg-info-soft text-info',
                 )}

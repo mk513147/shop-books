@@ -7,15 +7,16 @@ import { cn } from '@/lib/utils';
  * it, so nothing relies on colour alone.
  */
 const badgeVariants = cva(
-  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset',
+  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium',
   {
     variants: {
       tone: {
-        neutral: 'bg-secondary text-muted-foreground ring-border',
-        accent: 'bg-primary-soft text-primary-soft-foreground ring-primary/15',
-        danger: 'bg-destructive-soft text-destructive ring-destructive/15',
-        warning: 'bg-warning-soft text-warning ring-warning/20',
-        info: 'bg-info-soft text-info ring-info/15',
+        neutral: 'bg-secondary text-muted-foreground',
+        accent: 'bg-primary-soft text-primary-soft-foreground',
+        success: 'bg-success-soft text-success-soft-foreground',
+        danger: 'bg-destructive-soft text-destructive',
+        warning: 'bg-warning-soft text-warning',
+        info: 'bg-info-soft text-info',
       },
     },
     defaultVariants: { tone: 'neutral' },
@@ -25,6 +26,7 @@ const badgeVariants = cva(
 const DOT = {
   neutral: 'bg-muted-foreground/60',
   accent: 'bg-primary',
+  success: 'bg-success',
   danger: 'bg-destructive',
   warning: 'bg-warning-strong',
   info: 'bg-info',

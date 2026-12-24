@@ -5,7 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f766e" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Saved theme before the first paint. Same key and colours as src/lib/theme.ts.
+      try {
+        if (localStorage.getItem('shop-books:theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.backgroundColor = '#0d0e11';
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0e11');
+        }
+      } catch (e) {}
+    </script>
     <meta name="description" content="Private shop expense management" />
     <title>Shop-Books</title>
   </head>

@@ -290,7 +290,7 @@ export function SupplierPaymentDetailPage() {
             <StatusBadge status={p.status} />
           </div>
           {!reversed && (
-            <div className="grid grid-cols-2 gap-2 md:gap-3">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6">
               <StatTile label="Allocated to bills" amount={p.allocatedAmount} tone="accent" />
               <StatTile
                 label="Unallocated"

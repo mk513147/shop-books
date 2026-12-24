@@ -73,7 +73,7 @@ export function SupplierPaymentsPage() {
 
       {supplierId && (
         <p className="flex items-center text-sm">
-          <span className="inline-flex min-w-0 items-center rounded-full bg-primary-soft py-1 pl-3 pr-1 font-medium text-primary-soft-foreground ring-1 ring-inset ring-primary/15">
+          <span className="inline-flex min-w-0 items-center rounded-lg bg-primary-soft py-1 pl-3 pr-1 font-medium text-primary-soft-foreground ring-1 ring-inset ring-primary/15">
             <span className="truncate">Supplier: {supplier.data ? supplierDisplayName(supplier.data) : '…'}</span>
             <button
               type="button"
@@ -130,7 +130,7 @@ export function SupplierPaymentsPage() {
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {list.isSuccess && (
         <>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 md:gap-x-6">
             <StatTile className="col-span-2 md:col-span-1" label={`Paid (${list.data.totals.count})`} amount={list.data.totals.amount} />
             <StatTile label="Allocated" amount={list.data.totals.allocated} tone="accent" hint="Set against bills" />
             <StatTile
@@ -168,7 +168,7 @@ export function SupplierPaymentsPage() {
                         {p.status === 'reversed' ? (
                           <StatusBadge status="reversed" />
                         ) : p.unallocatedAmount === '0.00' ? (
-                          <Badge tone="accent" dot>
+                          <Badge tone="success" dot>
                             Fully allocated
                           </Badge>
                         ) : (

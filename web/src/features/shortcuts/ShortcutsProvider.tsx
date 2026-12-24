@@ -87,7 +87,7 @@ export function ShortcutsPanel() {
     <aside
       aria-labelledby="shortcuts-panel-title"
       data-testid="shortcuts-panel"
-      className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 overflow-y-auto border-l bg-card/60 px-4 py-5 xl:block"
+      className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 overflow-y-auto border-l bg-sidebar px-4 py-5 xl:block"
     >
       <div className="mb-4 flex items-center justify-between gap-2">
         <h2 id="shortcuts-panel-title" className="eyebrow">

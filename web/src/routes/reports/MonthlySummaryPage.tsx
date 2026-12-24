@@ -72,7 +72,7 @@ export function MonthlySummaryPage() {
         <div className="space-y-6">
           <section className="space-y-3">
             <SectionHeading title={`Expenses: ${s.label}`} kind="period" />
-            <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6 lg:grid-cols-4">
               <StatTile label="Total expenses" amount={s.expenses.amount} hint={`${s.expenses.count} expense(s)`} />
               <StatTile label="Paid at purchase" amount={s.expenses.paidAtPurchase} />
               <StatTile label="Settled by later payments" amount={s.expenses.settledByPayments} />

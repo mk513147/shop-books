@@ -54,7 +54,7 @@ export function SupplierDetailPage() {
 
       {balance.isError && <ErrorState error={balance.error} onRetry={() => void balance.refetch()} />}
       {balance.data && (
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 md:gap-x-6">
           <StatTile
             label="Payable now"
             amount={balance.data.payable}

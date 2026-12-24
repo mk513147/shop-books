@@ -66,7 +66,7 @@ export function TransactionsReportPage() {
         <div className={cn('space-y-4', report.isPlaceholderData && 'opacity-60')}>
           <ul className="flex flex-wrap gap-2 text-xs">
             {r.totals.map((t) => (
-              <li key={t.type} className="rounded-full border bg-card px-3 py-1.5 text-muted-foreground shadow-card">
+              <li key={t.type} className="rounded-lg border bg-card px-3 py-1.5 text-muted-foreground shadow-card">
                 <span className="font-medium text-foreground">{TRANSACTION_LABELS[t.type]}</span>: {t.count} ·{' '}
                 <span className="figure font-semibold text-foreground">{formatInr(t.amount)}</span>
               </li>

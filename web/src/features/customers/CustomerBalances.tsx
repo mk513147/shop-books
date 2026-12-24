@@ -5,11 +5,11 @@ import type { CustomerTxnType } from '@/types/api';
 
 /**
  * Colour of an entry's amount by what it does (the entry type is always shown in words too):
- * due added = amber (owed), due payment = jade (settling), advance = blue (held), refund = plain.
+ * due added = amber (owed), due payment = green (settling), advance = violet (held), refund = plain.
  */
 export const TXN_AMOUNT_TONE: Record<CustomerTxnType, string> = {
   due: 'text-warning',
-  due_payment: 'text-primary',
+  due_payment: 'text-success',
   advance: 'text-info',
   advance_refund: '',
 };
@@ -17,22 +17,18 @@ export const TXN_AMOUNT_TONE: Record<CustomerTxnType, string> = {
 /**
  * The two independent customer balances, side by side and never combined into a net figure
  * (business rule: a due is not paid from an advance unless someone records that explicitly).
- * Amber + "Due" = the customer still owes the shop; blue + "Advance" = money held for them;
- * muted/jade + "No dues" = nothing outstanding. The meaning is always in words, not colour alone.
+ * Amber + "Due" = the customer still owes the shop; violet + "Advance" = money held for them;
+ * muted/green + "No dues" = nothing outstanding. The meaning is always in words, not colour alone.
  */
 export function CustomerBalances({ due, advance, compact = false }: { due: string; advance: string; compact?: boolean }) {
   const owes = due !== '0.00';
   const holds = advance !== '0.00';
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2 md:gap-3">
+      <div className="grid grid-cols-2 gap-x-4 md:gap-x-6">
         <div
-          className={cn(
-            'relative min-w-0 overflow-hidden rounded-xl border p-3.5 shadow-card md:p-4',
-            owes ? 'border-warning-strong/35 bg-warning-soft' : 'bg-card',
-          )}
+          className={cn('min-w-0 border-t-2 pb-1 pt-3', owes ? 'border-warning-strong' : 'border-input')}
         >
-          <span aria-hidden="true" className={cn('absolute inset-y-3 left-0 w-[3px] rounded-r-full', owes ? 'bg-warning-strong' : 'bg-surface-strong')} />
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <p className="text-xs font-medium text-muted-foreground">Customer due</p>
             {owes ? (
@@ -40,15 +36,15 @@ export function CustomerBalances({ due, advance, compact = false }: { due: strin
                 Due
               </Badge>
             ) : (
-              <Badge tone="accent" dot>
+              <Badge tone="success" dot>
                 No dues
               </Badge>
             )}
           </div>
           <p
             className={cn(
-              'figure mt-1 truncate font-semibold tracking-tight',
-              compact ? 'text-lg' : 'text-2xl md:text-[1.75rem]',
+              'figure mt-1 truncate font-semibold tracking-[-0.03em]',
+              compact ? 'text-lg' : 'text-2xl md:text-[2.25rem] md:leading-tight',
               owes ? 'text-warning' : 'text-muted-foreground',
             )}
           >
@@ -57,12 +53,8 @@ export function CustomerBalances({ due, advance, compact = false }: { due: strin
           {!compact && <p className="mt-0.5 text-xs text-muted-foreground">Amount the customer owes the shop</p>}
         </div>
         <div
-          className={cn(
-            'relative min-w-0 overflow-hidden rounded-xl border p-3.5 shadow-card md:p-4',
-            holds ? 'border-info/20 bg-info-soft' : 'bg-card',
-          )}
+          className={cn('min-w-0 border-t-2 pb-1 pt-3', holds ? 'border-info' : 'border-input')}
         >
-          <span aria-hidden="true" className={cn('absolute inset-y-3 left-0 w-[3px] rounded-r-full', holds ? 'bg-info' : 'bg-surface-strong')} />
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <p className="text-xs font-medium text-muted-foreground">Customer advance</p>
             {holds ? (
@@ -75,8 +67,8 @@ export function CustomerBalances({ due, advance, compact = false }: { due: strin
           </div>
           <p
             className={cn(
-              'figure mt-1 truncate font-semibold tracking-tight',
-              compact ? 'text-lg' : 'text-2xl md:text-[1.75rem]',
+              'figure mt-1 truncate font-semibold tracking-[-0.03em]',
+              compact ? 'text-lg' : 'text-2xl md:text-[2.25rem] md:leading-tight',
               holds ? 'text-info' : 'text-muted-foreground',
             )}
           >

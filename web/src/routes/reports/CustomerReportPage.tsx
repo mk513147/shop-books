@@ -72,7 +72,7 @@ export function CustomerReportPage() {
             onClick={() => period.set({ kind: k === 'due' ? '' : k })}
             className={cn(
               'min-h-10 rounded-lg px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              kind === k ? 'bg-card font-semibold text-foreground shadow-card' : 'font-medium text-muted-foreground hover:text-foreground',
+              kind === k ? 'bg-segment font-semibold text-foreground shadow-card' : 'font-medium text-muted-foreground hover:text-foreground',
             )}
           >
             {COPY[k].title}
@@ -97,7 +97,7 @@ export function CustomerReportPage() {
           <option value="active">Active customers</option>
           <option value="archived">Archived customers</option>
         </Select>
-        <label className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-card px-3 text-sm shadow-card transition-colors hover:border-[oklch(0.8_0.01_245)] md:h-10">
+        <label className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-card px-3 text-sm shadow-card transition-colors hover:border-input-hover md:h-10">
           <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={outstandingOnly} onChange={(e) => period.set({ outstandingOnly: e.target.checked ? 'true' : '' })} />
           {copy.outstanding}
         </label>
@@ -107,7 +107,7 @@ export function CustomerReportPage() {
       {report.isError && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
       {r && (
         <div className={cn('space-y-5', report.isPlaceholderData && 'opacity-60')}>
-          <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6 lg:grid-cols-3">
             <StatTile label={`${copy.added} (${periodWord})`} amount={r.totals.added} />
             <StatTile label={`${copy.reduced} (${periodWord})`} amount={r.totals.reduced} />
             <StatTile label={`${copy.balance} (now)`} amount={r.totals.balance} tone={kind === 'due' ? 'warning' : 'info'} hint={copy.balanceHint} className="col-span-2 lg:col-span-1" />

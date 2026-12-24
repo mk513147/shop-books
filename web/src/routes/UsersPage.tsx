@@ -105,11 +105,11 @@ function statusText(user: UserSummary): string {
   return 'Active';
 }
 
-function statusTone(user: UserSummary): 'neutral' | 'accent' | 'warning' | 'danger' {
+function statusTone(user: UserSummary): 'neutral' | 'success' | 'warning' | 'danger' {
   if (!user.isActive) return 'neutral';
   if (user.lockedUntil) return 'danger';
   if (user.mustChangePassword) return 'warning';
-  return 'accent';
+  return 'success';
 }
 
 function UserRow({
@@ -140,7 +140,7 @@ function UserRow({
         </div>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className="capitalize text-muted-foreground">{user.role}</span>
-          <span aria-hidden="true" className="text-muted-foreground/60">·</span>
+          <span aria-hidden="true" className="text-muted-foreground">·</span>
           <Badge tone={statusTone(user)} dot>
             {statusText(user)}
           </Badge>

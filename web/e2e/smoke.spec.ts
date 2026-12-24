@@ -24,6 +24,21 @@ test('layout fits the viewport without horizontal scrolling', async ({ page }) =
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('dark mode is off by default, and once switched on it is applied before the app loads', async ({ page }) => {
+  await page.goto('/login');
+  const html = page.locator('html');
+  await expect(html).not.toHaveClass(/dark/);
+  const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await expect(html).toHaveClass(/dark/);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(light);
+
+  // The saved theme is set by index.html itself: present even when the app's own script never runs.
+  await page.route('**/assets/*.js', (route) => route.abort());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(html).toHaveClass(/dark/);
+});
+
 test('PWA manifest is valid and installable-shaped', async ({ request, page }) => {
   await page.goto('/login');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');

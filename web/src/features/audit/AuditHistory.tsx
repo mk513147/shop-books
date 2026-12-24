@@ -53,7 +53,7 @@ function itemText(entry: AuditHistoryEntry): string | null {
   }
 }
 
-/** Timeline dot: red for cancelling events, jade for records coming into effect, grey otherwise. */
+/** Timeline dot: red for cancelling events, blue for records coming into effect, grey otherwise. */
 function dotClass(action: AuditAction): string {
   if (action === 'void' || action === 'reverse' || action === 'release_allocation') return 'bg-destructive';
   if (action === 'create' || action === 'import' || action === 'restore' || action === 'reactivate' || action === 'allocate') return 'bg-primary';

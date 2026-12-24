@@ -84,7 +84,7 @@ export function SupplierLedgerPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 md:gap-x-6 lg:grid-cols-6">
         <StatTile label="Bills" amount={balance.totalBills} />
         <StatTile label="Paid at purchase" amount={balance.paidAtPurchase} />
         <StatTile label="Payments" amount={balance.totalPayments} />

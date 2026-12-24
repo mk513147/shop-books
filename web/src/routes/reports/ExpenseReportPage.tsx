@@ -112,7 +112,7 @@ export function ExpenseReportPage() {
       {report.isError && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
       {r && (
         <div className={cn('space-y-5', report.isPlaceholderData && 'opacity-60')}>
-          <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-6 lg:grid-cols-3">
             <StatTile label="Total expenses" amount={r.totals.amount} hint={`${r.totals.count} expense(s)`} />
             <StatTile label="Average expense" amount={r.totals.average} />
             <StatTile label="Paid at purchase" amount={r.totals.paidAtPurchase} />

@@ -8,7 +8,7 @@ export function Select({
   ref,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & { ref?: Ref<HTMLSelectElement> }) {
-  return <select ref={ref} className={cn(controlClass, 'flex h-11 py-2 pr-8 md:h-10', className)} {...props} />;
+  return <select ref={ref} className={cn(controlClass, 'select-chevron flex h-11 py-2 pr-9 md:h-10', className)} {...props} />;
 }
 
 export function Textarea({

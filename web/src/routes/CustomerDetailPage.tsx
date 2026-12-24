@@ -116,7 +116,7 @@ export function CustomerDetailPage() {
             {dues.isError && <ErrorState error={dues.error} />}
             {dues.data?.length === 0 && (
               <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Badge tone="accent" dot>
+                <Badge tone="success" dot>
                   No dues
                 </Badge>
                 Nothing is owed.

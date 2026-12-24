@@ -13,7 +13,7 @@ export function SectionHeading({ title, kind, children }: { title: string; kind:
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div className="space-y-0.5">
         <p className="eyebrow">{kind === 'period' ? 'Period activity' : 'Live balances'}</p>
-        <h2 className="text-base font-semibold tracking-[-0.01em]">{title}</h2>
+        <h2 className="text-xl font-semibold tracking-[-0.025em] md:text-2xl">{title}</h2>
         <p className="text-xs text-muted-foreground">
           {kind === 'period' ? 'Recorded in the selected period' : 'Current balance as of now — not affected by the period'}
         </p>
@@ -49,7 +49,7 @@ export function FigureRow({ label, amount, hint, tone }: { label: string; amount
         {label}
         {hint && <span className="block text-xs">{hint}</span>}
       </span>
-      <span className={cn('figure shrink-0 font-medium', tone === 'warning' && 'text-warning', tone === 'accent' && 'text-primary', tone === 'info' && 'text-info')}>
+      <span className={cn('figure shrink-0 font-medium', tone === 'warning' && 'text-warning', tone === 'accent' && 'text-success', tone === 'info' && 'text-info')}>
         {formatInr(amount)}
       </span>
     </div>
@@ -75,7 +75,7 @@ export function TransactionItem({ t }: { t: TransactionRow }) {
       className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex min-w-0 items-center gap-3">
-        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-muted-foreground">
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-muted-foreground">
           <Icon className="size-4" aria-hidden="true" />
         </span>
         <span className="min-w-0">
