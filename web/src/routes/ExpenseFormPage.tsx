@@ -16,8 +16,8 @@ export function NewExpensePage() {
   const [idempotencyKey] = useState(newIdempotencyKey);
 
   return (
-    <Page width="medium">
-      <PageHeader title="Add expense" back={{ to: '/expenses', label: 'Expenses' }} />
+    <Page width="entry">
+      <PageHeader compact title="Add expense" back={{ to: '/expenses', label: 'Expenses' }} />
       {categories.isPending && <LoadingState label="Loading categories…" />}
       {categories.isError && <ErrorState error={categories.error} onRetry={() => void categories.refetch()} />}
       {categories.isSuccess && (
@@ -60,8 +60,8 @@ export function EditExpensePage() {
   }
 
   return (
-    <Page width="medium">
-      <PageHeader title="Edit expense" back={{ to: `/expenses/${current.id}`, label: 'Expense details' }} />
+    <Page width="entry">
+      <PageHeader compact title="Edit expense" back={{ to: `/expenses/${current.id}`, label: 'Expense details' }} />
       {changedElsewhere && (
         <div role="status" className="mb-4 space-y-2 callout callout-warning p-4" data-testid="changed-elsewhere">
           <p>

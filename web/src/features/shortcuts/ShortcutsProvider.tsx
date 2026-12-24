@@ -5,7 +5,8 @@ import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { hasUnsavedInput, trackUnsavedWork } from '@/features/system/unsaved-work';
 import { QuickLookupDialog } from './QuickLookupDialog';
 import { X } from 'lucide-react';
-import { isDesktop, PANEL_QUERY, SHORTCUTS, shortcutFor } from './shortcuts';
+import { useMediaQuery } from '@/lib/media-query';
+import { EXPENSE_FORM_PANEL_QUERY, isDesktop, isExpenseFormPath, PANEL_QUERY, SHORTCUTS, shortcutFor } from './shortcuts';
 
 interface ShortcutsApi {
   openQuickLookup: () => void;
@@ -41,10 +42,6 @@ function writePanelHidden(hidden: boolean): void {
   } catch {
     // Storage unavailable (private mode): the choice lasts until the page is reloaded.
   }
-}
-
-function matches(query: string): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 }
 
 const KBD_CLASS = 'inline-flex min-w-9 justify-center rounded-md border bg-surface-muted px-1.5 py-0.5 font-mono text-xs';
@@ -166,7 +163,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const [desktop, setDesktop] = useState(() => isDesktop());
-  const [wide, setWide] = useState(() => matches(PANEL_QUERY));
+  const wide = useMediaQuery(isExpenseFormPath(location.pathname) ? EXPENSE_FORM_PANEL_QUERY : PANEL_QUERY);
   const [panelHidden, setPanelHidden] = useState(readPanelHidden);
   const savedFocus = useRef<SavedFocus | null>(null);
   const pathRef = useRef(location.pathname);
@@ -180,12 +177,8 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
     const media = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1024px)');
     const onChange = () => setDesktop(media.matches);
     media.addEventListener?.('change', onChange);
-    const wideMedia = window.matchMedia(PANEL_QUERY);
-    const onWideChange = () => setWide(wideMedia.matches);
-    wideMedia.addEventListener?.('change', onWideChange);
     return () => {
       media.removeEventListener?.('change', onChange);
-      wideMedia.removeEventListener?.('change', onWideChange);
     };
   }, []);
 

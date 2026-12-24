@@ -16,6 +16,9 @@ export const DESKTOP_QUERY = '(hover: hover) and (pointer: fine) and (min-width:
 
 /** Wide enough for the always-visible shortcut panel on the right (with DESKTOP_QUERY). */
 export const PANEL_QUERY = '(min-width: 1280px)';
+/** The expense form uses the full width, so there the panel needs a wider screen (below it: the help dialog). */
+export const EXPENSE_FORM_PANEL_QUERY = '(min-width: 1700px)';
+export const isExpenseFormPath = (path: string) => /^\/expenses\/(new|[^/]+\/edit)\/?$/.test(path);
 
 export function isDesktop(win: Window = window): boolean {
   return typeof win.matchMedia === 'function' && win.matchMedia(DESKTOP_QUERY).matches;

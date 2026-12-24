@@ -12,22 +12,29 @@ const CATEGORIES = ['Purchase', 'Transport', 'Repair'].map((name, i) => ({
   updatedAt: '',
 }));
 
-async function mockApi(context: BrowserContext) {
+/** A realistic number of categories (the form lists 12 before "Show all"). */
+const MANY_CATEGORIES = ['Purchase', 'Transport', 'Repair', 'Stationery', 'Electricity', 'Packaging', 'Rent', 'Wages', 'Tea and snacks', 'Printing', 'Internet', 'Cleaning', 'Furniture', 'Marketing'].map((name, i) => ({
+  ...CATEGORIES[0]!,
+  id: `10000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`,
+  name,
+}));
+
+async function mockApi(context: BrowserContext, categories = CATEGORIES) {
   await context.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === '/auth/me') return json({ user: USER, csrfToken: 'csrf' });
     if (path === '/version') return json({ version: '1', clientCompat: 1 });
     if (path === '/sync/changes') return json({ cursor: '1', events: [], truncated: false });
-    if (path === '/categories') return json({ categories: CATEGORIES });
+    if (path === '/categories') return json({ categories });
     if (path === '/brands') return json({ brands: [] });
     if (path === '/suppliers') return json({ items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 } });
     return json({ error: { code: 'NOT_FOUND', message: 'Not mocked' } }, 404);
   });
 }
 
-async function openForm(page: Page, context: BrowserContext) {
-  await mockApi(context);
+async function openForm(page: Page, context: BrowserContext, categories = CATEGORIES) {
+  await mockApi(context, categories);
   await page.goto('/expenses/new');
   await expect(page.getByLabel('Total expense amount')).toBeVisible();
 }
@@ -135,31 +142,51 @@ test.describe('Add expense on a narrow Android phone', () => {
 test.describe('Add expense on desktop', () => {
   test.beforeEach(({ isMobile }) => test.skip(isMobile, 'desktop layout only'));
 
-  test('form on the left, summary with Save on the right that stays in view while scrolling', async ({ page, context }, info) => {
-    await openForm(page, context);
+  for (const [width, height] of [[1280, 650], [1366, 650], [1536, 730], [1920, 950]] as const) {
+    test(`everything fits on a ${width}x${height} screen without scrolling`, async ({ page, context }, info) => {
+      await page.setViewportSize({ width, height });
+      await openForm(page, context, MANY_CATEGORIES);
+      await page.getByLabel('Total expense amount').fill('2500');
+      await expect(page.getByTestId('payment-badge')).toHaveText(/Fully paid/);
+      await page.screenshot({ path: info.outputPath('add-expense-desktop.png') });
+      expect(await noHorizontalScroll(page)).toBe(true);
+
+      // Every field, the optional ones included, is on screen and above the summary bar.
+      const bar = (await page.getByRole('complementary', { name: 'Summary and save' }).boundingBox())!;
+      for (const field of [
+        page.getByLabel('Total expense amount'),
+        page.getByRole('button', { name: 'Supplier (optional)' }),
+        page.getByRole('button', { name: 'Brand (optional)' }),
+        page.getByLabel('Search or add category'),
+        page.getByRole('radiogroup', { name: 'Paid by' }),
+        page.getByLabel('Expense date'),
+        page.getByLabel('Description (optional)'),
+        page.getByLabel('Bill number (optional)'),
+      ]) {
+        const box = (await field.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(56);
+        expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+      }
+      await expect(page.getByRole('button', { name: 'Save expense' })).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  test('small desktop: two columns, Save stays on screen while scrolling', async ({ page, context }, info) => {
+    await page.setViewportSize({ width: 1024, height: 650 });
+    await openForm(page, context, MANY_CATEGORIES);
+    const save = page.getByRole('button', { name: 'Save expense' });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('add-expense-1024.png') });
     expect(await noHorizontalScroll(page)).toBe(true);
-
-    // The date: its label and field on one row.
-    const date = (await page.getByLabel('Expense date').boundingBox())!;
-    const dateLabel = (await page.locator('label[for="expenseDate"]').boundingBox())!;
-    expect(Math.abs(date.y + date.height / 2 - (dateLabel.y + dateLabel.height / 2))).toBeLessThan(8);
     const amount = (await page.getByLabel('Total expense amount').boundingBox())!;
-    // The summary column (summary card + Save dock) sits beside the top of the form.
-    const panel = (await page.getByRole('complementary', { name: 'Summary and save' }).boundingBox())!;
-    expect(panel.x).toBeGreaterThan(amount.x + amount.width);
-    expect(Math.abs(panel.y - amount.y)).toBeLessThan(120); // beside the top of the form
-    // Desktop: the Save buttons are plain buttons under the summary, not a docked bar.
-    expect(await page.getByTestId('expense-actions').evaluate((el) => getComputedStyle(el).position)).toBe('static');
-
-    await page.getByLabel('Total expense amount').fill('2500');
-    await expect(page.getByTestId('payment-badge')).toHaveText(/Fully paid/);
-    await page.screenshot({ path: info.outputPath('add-expense-desktop.png'), fullPage: true });
-
-    // Scrolled down to the last fields, Save is still on screen.
-    await page.getByTestId('more-details').locator('summary').click();
-    await page.getByLabel('Bill number (optional)').scrollIntoViewIfNeeded();
+    const category = (await page.getByLabel('Search or add category').boundingBox())!;
+    expect(category.x).toBeGreaterThan(amount.x + amount.width);
+    // A field reached with the keyboard is never left underneath the bar.
+    await page.getByLabel('Bill number (optional)').focus();
+    const bill = (await page.getByLabel('Bill number (optional)').boundingBox())!;
+    const bar = (await page.getByRole('complementary', { name: 'Summary and save' }).boundingBox())!;
+    expect(bill.y + bill.height).toBeLessThanOrEqual(bar.y);
     await page.mouse.wheel(0, 2000);
-    await expect(page.getByRole('button', { name: 'Save expense' })).toBeInViewport();
-    await page.screenshot({ path: info.outputPath('add-expense-desktop-scrolled.png') });
+    await expect(save).toBeInViewport({ ratio: 1 });
   });
 });

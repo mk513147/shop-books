@@ -261,6 +261,13 @@
     }
   }
 
+  /* Desktop: the expense form's summary bar is pinned to the bottom; focused fields stop above it. */
+  @media (min-width: 1024px) {
+    html:has(aside [data-action-dock]) {
+      scroll-padding-bottom: 6rem;
+    }
+  }
+
   /* ---------- Dialogs (native <dialog>): sheet on phones, panel on desktop ---------- */
   dialog[open] {
     animation: sheet-in var(--dur-slow) var(--ease-out);

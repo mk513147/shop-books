@@ -27,6 +27,7 @@ import { SupplierPicker } from '@/features/suppliers/SupplierPicker';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { todayInKolkata } from '@/lib/dates';
 import { formatInr, fromPaise, MONEY_INPUT, toPaise } from '@/lib/money';
+import { useMediaQuery } from '@/lib/media-query';
 import { cn } from '@/lib/utils';
 import { useKeyboardOpen } from '@/lib/visual-viewport';
 import type { Category, ClassRef, Expense, ExpenseInput, PaymentMode, Supplier, SupplierRef } from '@/types/api';
@@ -169,15 +170,21 @@ const STATUS_OPTIONS: { value: PaymentStatus; label: string }[] = [
   { value: 'none', label: 'Not paid yet' },
 ];
 
+const GROUP = 'relative mt-6 space-y-4 border-t pt-5 md:mt-8 md:pt-7 lg:mt-4 lg:space-y-3 lg:pt-4';
+/** Desktop: the first group of a column has nothing above it to be separated from. */
+const COLUMN_TOP = 'lg:mt-0 lg:border-t-0 lg:pt-0';
+const COLUMN_TOP_XL = 'xl:mt-0 xl:border-t-0 xl:pt-0';
+
 /**
  * One group of related fields inside the single form surface: a plain heading (no numbers, no
- * card), separated from the group above by a hairline and generous space.
+ * card), separated from the group above by a hairline and generous space. Desktop: tighter, and the
+ * heading is for screen readers only (the field labels say the same), so the form fits one screen.
  */
-function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Group({ title, hint, className, children }: { title: string; hint?: string; className?: string; children: ReactNode }) {
   const id = `expense-group-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
   return (
-    <section aria-labelledby={id} className="mt-6 space-y-4 border-t pt-5 md:mt-8 md:space-y-5 md:pt-7" data-testid="expense-group">
-      <div className="space-y-1">
+    <section aria-labelledby={id} className={cn(GROUP, 'md:space-y-5 lg:space-y-3', className)} data-testid="expense-group">
+      <div className="space-y-1 lg:sr-only">
         <h2 id={id} className="text-base font-semibold tracking-tight md:text-lg">
           {title}
         </h2>
@@ -190,10 +197,10 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 
 /** A tappable choice (brand, supplier, payment method); selected = aria-checked / aria-pressed. */
 const CHIP =
-  'inline-flex min-h-11 items-center rounded-full border border-input bg-card px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-primary-soft aria-checked:text-primary-soft-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
+  'inline-flex min-h-11 items-center rounded-full border border-input bg-card px-4 text-sm lg:min-h-9 lg:px-3 font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-primary-soft aria-checked:text-primary-soft-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
 
-/** Larger, easier controls on this form (48px tall, 16px text on every screen). */
-const BIG_CONTROL = 'h-12 text-base md:h-12 md:text-base';
+/** Larger, easier controls on phones and tablets (48px tall, 16px text); compact on desktop. */
+const BIG_CONTROL = 'h-12 text-base md:h-12 md:text-base lg:h-10';
 
 /**
  * Enter in a text field moves to the next field instead of saving the form, so the phone keyboard's
@@ -705,6 +712,8 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
   const [moreOpen, setMoreOpen] = useState(
     Boolean(initial && (initial.description || initial.invoiceReference || (initial.brands?.length ?? 0) > 1)),
   );
+  // Desktop has room for every field: "More details" is always open there.
+  const desktop = useMediaQuery('(min-width: 1024px)');
   const moreHasError = Boolean(errors.description || errors.invoiceReference || errors.extraBrandIds);
   useEffect(() => {
     if (moreHasError) setMoreOpen(true);
@@ -752,10 +761,12 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
           }
         })}
       >
-        {/* Desktop: the form on the left, the bill summary with Save on the right (stays in view).
-            Phones: one column; the summary and Save follow the payment details at the end. */}
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8">
-          <div className="min-w-0 rounded-2xl border bg-card px-4 py-5 shadow-card sm:px-6 md:px-8 md:py-8 [&_p.text-xs]:text-sm">
+        {/* Desktop: the groups sit side by side (two columns, three from xl) so a bill is entered without
+            scrolling, with the bill summary and Save in a bar pinned to the bottom of the screen.
+            Phones/tablets: one column; the summary and Save follow the payment details at the end. */}
+        <div className="grid gap-6 lg:gap-3">
+          <div className="min-w-0 rounded-2xl border bg-card px-4 py-5 shadow-card sm:px-6 md:px-8 md:py-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:p-5 xl:grid-cols-3 max-lg:[&_p.text-xs]:text-sm">
+            <div className="min-w-0 lg:row-span-2 xl:row-span-1">
             {/* Amount: the first and largest thing on the screen. */}
             <div className="space-y-2">
               <label htmlFor="amount" className="block text-base font-semibold">
@@ -773,7 +784,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   placeholder="0.00"
                   autoFocus={!initial}
                   className={cn(
-                    'figure h-16 rounded-xl bg-background pl-11 text-3xl font-semibold tracking-tight md:h-[4.5rem] md:pl-12 md:text-4xl',
+                    'figure h-16 rounded-xl bg-background pl-11 text-3xl font-semibold tracking-tight md:h-[4.5rem] md:pl-12 md:text-4xl lg:h-14 lg:text-3xl',
                     amount !== '' && 'pr-14',
                   )}
                   {...errorProps('amount', errors.amount)}
@@ -812,7 +823,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                 hint={
                   <button
                     type="button"
-                    className="min-h-11 text-left font-medium text-primary underline-offset-2 hover:underline max-sm:hidden"
+                    className="min-h-11 lg:min-h-7 text-left font-medium text-primary underline-offset-2 hover:underline max-sm:hidden"
                     onClick={() => setAddSupplier({ name: '' })}
                   >
                     {brand ? `+ Add a new supplier for ${brand.name}` : '+ Add a new supplier'}
@@ -898,7 +909,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                       {findCategory && (
                         <button
                           type="button"
-                          className="min-h-11 text-sm font-medium text-primary underline-offset-2 hover:underline"
+                          className="min-h-11 lg:min-h-7 text-sm font-medium text-primary underline-offset-2 hover:underline"
                           onClick={() => continueWithCategory(findCategory)}
                         >
                           No supplier: just use {findCategory.name}
@@ -906,7 +917,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                       )}
                       <button
                         type="button"
-                        className="min-h-11 text-sm font-medium text-muted-foreground underline-offset-2 hover:underline"
+                        className="min-h-11 lg:min-h-7 text-sm font-medium text-muted-foreground underline-offset-2 hover:underline"
                         onClick={() => setFindOpen(false)}
                       >
                         Close
@@ -916,10 +927,10 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                 ) : (
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
+                    className="inline-flex min-h-11 lg:min-h-7 items-center gap-1.5 text-left text-sm font-medium text-primary underline-offset-2 hover:underline"
                     onClick={() => setFindOpen(true)}
                   >
-                    <Search className="size-4" aria-hidden="true" /> Don’t remember the supplier? Find it by category
+                    <Search className="size-4 shrink-0" aria-hidden="true" /> Don’t remember the supplier? Find it by category
                   </button>
                 ))}
 
@@ -992,7 +1003,9 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
               )}
             </Group>
 
-            <Group title="What was it for?">
+            </div>
+
+            <Group title="What was it for?" className={COLUMN_TOP}>
               <MultiSelect
                 label="Category"
                 noun="category"
@@ -1008,7 +1021,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                 hint={
                   <>
                     {supplier ? `Filled in from ${supplier.name}’s usual categories; change them if needed.` : 'Choose one or more.'}{' '}
-                    <span className="max-sm:hidden">The first is the main category in reports.</span>
+                    <span className="max-sm:hidden lg:hidden">The first is the main category in reports.</span>
                     {categories.length === 0 && (
                       <>
                         {' '}
@@ -1026,7 +1039,8 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
               />
             </Group>
 
-            <Group title="Payment">
+            <div className="min-w-0">
+            <Group title="Payment" className={COLUMN_TOP_XL}>
               {status !== null && (
                 <div className="space-y-2">
                   <p id="payment-status-label" className="text-sm font-medium">
@@ -1041,7 +1055,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                         aria-checked={status === o.value}
                         onClick={() => (o.value === 'full' ? choosePaidInFull() : o.value === 'partial' ? choosePartial() : chooseNotPaid())}
                         className={cn(
-                          'min-h-12 rounded-lg px-2 text-base leading-tight transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'min-h-12 rounded-lg px-2 text-base leading-tight lg:min-h-10 lg:px-1 lg:text-sm transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           status === o.value
                             ? 'bg-card font-semibold text-primary-soft-foreground shadow-card ring-2 ring-primary'
                             : 'font-medium text-muted-foreground hover:text-foreground',
@@ -1163,7 +1177,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                       {i === lastIndex && split.remaining !== null && split.remaining > 0n && split.anyEntered && (
                         <button
                           type="button"
-                          className="min-h-11 text-sm font-medium text-primary underline-offset-2 hover:underline"
+                          className="min-h-11 lg:min-h-7 text-sm font-medium text-primary underline-offset-2 hover:underline"
                           onClick={() => {
                             followAmount.current = false;
                             const own = MONEY_INPUT.test(rows[i]!.amount.trim()) ? toPaise(rows[i]!.amount.trim()) : 0n;
@@ -1180,7 +1194,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   type="button"
                   disabled={fields.length >= MAX_PAYMENT_ROWS}
                   onClick={addRow}
-                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50"
+                  className="inline-flex min-h-11 lg:min-h-7 items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50"
                 >
                   <Plus className="size-4" aria-hidden="true" /> Add payment (another method)
                 </button>
@@ -1191,7 +1205,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   type="button"
                   disabled={status === null}
                   onClick={addRow}
-                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50"
+                  className="inline-flex min-h-11 lg:min-h-7 items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50"
                 >
                   <Plus className="size-4" aria-hidden="true" /> Paid with more than one method
                 </button>
@@ -1208,9 +1222,9 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
               )}
             </Group>
 
-            <section aria-label="Date and more details" className="mt-6 space-y-4 border-t pt-5 md:mt-8 md:pt-7" data-testid="expense-group">
+            <section aria-label="Date and more details" className={GROUP} data-testid="expense-group">
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor="expenseDate" className="text-base font-semibold">
+                <label htmlFor="expenseDate" className="text-base font-semibold lg:text-sm lg:font-medium">
                   Expense date
                 </label>
                 <Input
@@ -1229,19 +1243,19 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
               )}
 
               <details
-                open={moreOpen}
+                open={desktop || moreOpen}
                 onToggle={(e) => setMoreOpen(e.currentTarget.open)}
-                className="group rounded-xl border"
+                className="group rounded-xl border lg:rounded-none lg:border-0"
                 data-testid="more-details"
               >
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
+                <summary className="lg:hidden flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
                   <span>
                     More details <span className="text-sm font-normal text-muted-foreground">(description, bill number, other brands)</span>
                   </span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div className="space-y-5 border-t px-4 pb-4 pt-4">
-                  <Field id="description" label="Description (optional)" error={errors.description?.message} hint="For example the shop name, or what was bought.">
+                <div className="space-y-5 border-t px-4 pb-4 pt-4 lg:space-y-3 lg:border-t-0 lg:p-0">
+                  <Field id="description" label="Description (optional)" error={errors.description?.message} hint={<span className="lg:hidden">For example the shop name, or what was bought.</span>}>
                     <Input
                       id="description"
                       autoComplete="off"
@@ -1251,12 +1265,17 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                       {...register('description')}
                     />
                   </Field>
-                  <Field id="invoiceReference" label="Bill number (optional)" error={errors.invoiceReference?.message}>
+                  <Field
+                    id="invoiceReference"
+                    label="Bill number (optional)"
+                    error={errors.invoiceReference?.message}
+                    className="lg:flex lg:flex-wrap lg:items-center lg:gap-x-3 lg:gap-y-1.5 lg:space-y-0 lg:[&>p]:basis-full"
+                  >
                     <Input
                       id="invoiceReference"
                       autoComplete="off"
                       enterKeyHint="done"
-                      className={BIG_CONTROL}
+                      className={cn(BIG_CONTROL, 'lg:w-0 lg:flex-1')}
                       {...errorProps('invoiceReference', errors.invoiceReference)}
                       {...register('invoiceReference')}
                     />
@@ -1278,7 +1297,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                         testId="expense-brands"
                       />
                     ) : (
-                      <button type="button" className="min-h-11 text-sm font-medium text-primary underline-offset-2 hover:underline" onClick={() => setShowExtraBrands(true)}>
+                      <button type="button" className="min-h-11 lg:min-h-7 text-sm font-medium text-primary underline-offset-2 hover:underline" onClick={() => setShowExtraBrands(true)}>
                         + The bill covers other brands too
                       </button>
                     ))}
@@ -1351,36 +1370,36 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
             )}
           </Group>
         )}
+            </div>
 
           </div>
 
           {/* The bill summary and the actions belong together: check the figures, then save.
-              Desktop: one sticky column beside the form. Phones/tablets: the aside dissolves into the
+              Desktop: one bar pinned to the bottom of the screen. Phones/tablets: the aside dissolves into the
               grid (display: contents) so the Save dock can stay docked while the whole form scrolls. */}
-          <aside aria-label="Summary and save" className="max-lg:contents lg:sticky lg:top-6 lg:space-y-3">
-            <div className="lg:rounded-2xl lg:border lg:bg-card lg:p-6 lg:shadow-card">
-              <p className="eyebrow mb-3 max-lg:hidden">Bill summary</p>
-              <div data-testid="payment-summary" className="max-lg:hidden">
-                <dl className="space-y-3 text-base" aria-live="polite">
-                  <div className="flex items-baseline justify-between gap-3">
+          <aside aria-label="Summary and save" className="max-lg:contents lg:sticky lg:bottom-0 lg:z-10 lg:flex lg:items-end lg:gap-6 lg:rounded-2xl lg:border lg:bg-card lg:px-5 lg:py-3 lg:shadow-dock">
+            <div className="lg:min-w-0 lg:flex-1">
+              <div data-testid="payment-summary" className="flex items-center gap-6 max-lg:hidden">
+                <dl className="flex items-end gap-6 text-sm xl:gap-8" aria-live="polite">
+                  <div>
                     <dt className="text-muted-foreground">Total expense</dt>
-                    <dd className="figure font-medium">{split.total === null ? '—' : formatInr(fromPaise(split.total))}</dd>
+                    <dd className="figure text-base font-medium">{split.total === null ? '—' : formatInr(fromPaise(split.total))}</dd>
                   </div>
-                  <div className="flex items-baseline justify-between gap-3">
+                  <div>
                     <dt className="text-muted-foreground">Paid</dt>
-                    <dd className="figure font-medium">{formatInr(fromPaise(split.allocated))}</dd>
+                    <dd className="figure text-base font-medium">{formatInr(fromPaise(split.allocated))}</dd>
                   </div>
                   {supplierPaid > 0n && (
-                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <div>
                       <dt className="text-muted-foreground">Supplier payments</dt>
-                      <dd className="figure">{formatInr(paiseToString(supplierPaid))}</dd>
+                      <dd className="figure text-base">{formatInr(paiseToString(supplierPaid))}</dd>
                     </div>
                   )}
-                  <div className="flex items-baseline justify-between gap-3 border-t pt-3">
+                  <div>
                     <dt className="font-semibold">Remaining due</dt>
                     <dd
                       className={cn(
-                        'figure text-2xl font-semibold tracking-tight',
+                        'figure text-xl leading-6 font-semibold tracking-tight',
                         remainingDue !== null && remainingDue > 0n && 'text-foreground',
                         remainingDue !== null && remainingDue < 0n && 'text-destructive',
                       )}
@@ -1394,7 +1413,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   <p
                     data-testid="payment-badge"
                     className={cn(
-                      'mt-4 flex animate-fade-in items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold ring-1 ring-inset',
+                      'flex animate-fade-in items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm max-xl:hidden font-semibold ring-1 ring-inset',
                       remainingDue === 0n ? 'bg-primary-soft text-primary-soft-foreground ring-primary/15' : 'bg-warning-soft text-foreground ring-warning-strong/30',
                     )}
                   >
@@ -1454,7 +1473,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
 
             {/* Phones/tablets: a dock just above the bottom navigation that follows the form while it
                 scrolls and rests after the summary; hidden at once while the keyboard is open so it
-                never covers the field being typed in. Desktop: plain buttons under the summary. */}
+                never covers the field being typed in. Desktop: plain buttons at the end of the summary bar. */}
             <div
               className="action-dock"
               data-action-dock
@@ -1477,11 +1496,11 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   )}
                 </p>
               )}
-              <div className="mx-auto flex max-w-4xl items-center gap-2.5 lg:flex-col lg:items-stretch lg:gap-2">
+              <div className="mx-auto flex max-w-4xl items-center gap-2.5">
                 <Button
                   type="submit"
                   size="lg"
-                  className="h-12 min-w-0 text-base max-lg:order-2 max-lg:flex-1 md:h-12 lg:w-full"
+                  className="h-12 min-w-0 text-base order-2 max-lg:flex-1 md:h-12 lg:h-11 lg:px-8"
                   loading={isSubmitting || pending.uploading}
                   disabled={saved !== null}
                 >
@@ -1493,7 +1512,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   className={buttonVariants({
                     variant: 'ghost',
                     size: 'lg',
-                    className: 'h-12 shrink-0 px-5 text-base text-muted-foreground max-lg:order-1 max-lg:border max-lg:border-input max-lg:bg-card lg:h-11 lg:w-full',
+                    className: 'h-12 shrink-0 px-5 text-base text-muted-foreground order-1 max-lg:border max-lg:border-input max-lg:bg-card lg:h-11',
                   })}
                 >
                   Cancel

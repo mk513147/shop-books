@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 
 /** Consistent page title block: optional back link, title, description and actions. */
 export function PageHeader({
@@ -8,14 +9,17 @@ export function PageHeader({
   description,
   back,
   actions,
+  compact = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
   back?: { to: string; label: string };
   actions?: ReactNode;
+  /** Desktop: the back link and the title share one row (screens that must fit without scrolling). */
+  compact?: boolean;
 }) {
   return (
-    <div className="space-y-2.5">
+    <div className={cn('space-y-2.5', compact && 'lg:flex lg:items-center lg:gap-3 lg:space-y-0')}>
       {back && (
         <Link
           to={back.to}
@@ -36,9 +40,11 @@ export function PageHeader({
   );
 }
 
-/** Max-width wrapper so pages have consistent widths: `narrow` for forms/details, `wide` for lists. */
-export function Page({ width = 'wide', children }: { width?: 'narrow' | 'medium' | 'wide'; children: ReactNode }) {
+/** Max-width wrapper so pages have consistent widths: `narrow` for forms/details, `wide` for lists,
+ * `entry` for quick data entry (as `medium`, but the whole screen on desktop). */
+export function Page({ width = 'wide', children }: { width?: 'narrow' | 'medium' | 'wide' | 'entry'; children: ReactNode }) {
   const max = width === 'narrow' ? 'max-w-2xl' : width === 'medium' ? 'max-w-4xl' : 'max-w-6xl';
+  if (width === 'entry') return <div className="mx-auto w-full max-w-4xl space-y-5 md:space-y-7 lg:-mt-4 lg:max-w-[100rem] lg:space-y-3">{children}</div>;
   return <div className={`mx-auto w-full ${max} space-y-5 md:space-y-7`}>{children}</div>;
 }
 

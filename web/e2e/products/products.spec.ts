@@ -155,7 +155,6 @@ test.describe('desktop', () => {
     await page.goto('/expenses/new');
     const amount = page.getByLabel('Total expense amount');
     await amount.fill('1250.50');
-    await page.getByTestId('more-details').locator('summary').click();
     await page.getByLabel('Description (optional)').fill('Notebooks for stock');
     await page.getByLabel('Description (optional)').focus();
     await page.keyboard.press('F4');
