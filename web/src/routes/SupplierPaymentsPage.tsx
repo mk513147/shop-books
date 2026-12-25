@@ -10,6 +10,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { ExportButton } from '@/features/exports/ExportButton';
+import { ExpenseTabs } from '@/features/expenses/ExpenseTabs';
 import { PAYMENT_MODE_LABELS } from '@/features/expenses/expenses-api';
 import { useSupplierPayments } from '@/features/supplierPayments/payments-api';
 import { supplierDisplayName, useSupplier } from '@/features/suppliers/suppliers-api';
@@ -49,8 +50,7 @@ export function SupplierPaymentsPage() {
   return (
     <Page>
       <PageHeader
-        title="Supplier payments"
-        description="Money paid to suppliers against their bills. Payments are not expenses."
+        title="Expenses"
         actions={
           <>
             <ExportButton
@@ -70,6 +70,11 @@ export function SupplierPaymentsPage() {
           </>
         }
       />
+
+      <ExpenseTabs />
+      <p className="text-sm text-muted-foreground">
+        Money paid to suppliers for bills already entered. It settles those bills, so it is not added to the expense total again.
+      </p>
 
       {supplierId && (
         <p className="flex items-center text-sm">

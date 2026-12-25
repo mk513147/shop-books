@@ -10,7 +10,7 @@ import { ChangeNote, FigureRow, GeneratedNote, SectionHeading, TransactionItem }
 import { useDashboard } from '@/features/reports/reports-api';
 import { useApiHealth } from '@/features/system/useApiHealth';
 import { TIME_ZONE } from '@/lib/dates';
-import { formatInr } from '@/lib/money';
+import { formatInr, fromPaise, toPaise } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 /** Block of figures under a ruled line. */
@@ -50,6 +50,8 @@ export function DashboardPage() {
   const period = usePeriodParams('this_month');
   const dashboard = useDashboard(period.query ?? { period: 'this_month' });
   const d = dashboard.data;
+  // Money that left the shop for bills in the period: paid when the bill was entered, plus later supplier payments.
+  const paidOut = d ? fromPaise(toPaise(d.expenses.paidAtPurchase) + toPaise(d.supplierPaymentsInPeriod.amount)) : '0.00';
 
   return (
     <Page>
@@ -82,6 +84,7 @@ export function DashboardPage() {
               <div className={cn(RULED, '@container space-y-6 lg:col-span-7')}>
                 <h3 className={BLOCK_TITLE}>Expenses</h3>
                 <div className="space-y-3">
+                  <p className="eyebrow">Total expenses</p>
                   <p className="figure -ml-0.5 text-[clamp(2rem,13cqi,5.25rem)] font-semibold leading-none tracking-[-0.055em]">
                     {formatInr(d.expenses.amount)}
                   </p>
@@ -99,22 +102,41 @@ export function DashboardPage() {
                     { key: 'due', label: 'Still payable on these expenses', amount: d.expenses.outstanding, tone: 'warning' },
                   ]}
                 />
-                <p className="text-xs text-muted-foreground">Supplier payments settle expenses; they are never counted as extra expenses.</p>
-              </div>
-
-              <div className="grid content-start gap-10 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-                <div className={cn(RULED, 'space-y-2')}>
-                  <h3 className={BLOCK_TITLE}>Supplier payments</h3>
-                  <p className="figure text-[2rem] leading-tight font-semibold tracking-[-0.04em]">{formatInr(d.supplierPaymentsInPeriod.amount)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {d.supplierPaymentsInPeriod.count} payment{d.supplierPaymentsInPeriod.count === 1 ? '' : 's'} to suppliers
-                  </p>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-5 @md:grid-cols-2" data-testid="money-paid-out">
+                  <StatTile
+                    label="Money paid out"
+                    icon={Wallet}
+                    amount={paidOut}
+                    tone="accent"
+                    hint={
+                      <>
+                        {formatInr(d.expenses.paidAtPurchase)} at purchase + {formatInr(d.supplierPaymentsInPeriod.amount)} in{' '}
+                        {d.supplierPaymentsInPeriod.count} supplier payment{d.supplierPaymentsInPeriod.count === 1 ? '' : 's'}
+                      </>
+                    }
+                  />
+                  <StatTile
+                    label="Still owed to suppliers"
+                    icon={Truck}
+                    amount={d.suppliers.totalPayable}
+                    tone={d.suppliers.totalPayable !== '0.00' ? 'warning' : 'muted'}
+                    hint="All unpaid bills, as of now"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-x-6">
+                  <Link to="/expenses/all" className={TEXT_LINK}>
+                    Bills and payments
+                    <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                  </Link>
                   <Link to="/supplier-payments" className={TEXT_LINK}>
-                    All supplier payments
+                    Supplier payments
                     <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                   </Link>
                 </div>
+                <p className="text-xs text-muted-foreground">Supplier payments pay for bills already counted; they never add to total expenses.</p>
+              </div>
 
+              <div className="lg:col-span-5">
                 <div className={cn(RULED, 'space-y-3')}>
                   <h3 className={BLOCK_TITLE}>Customer entries</h3>
                   <div className="grid grid-cols-2 gap-6">

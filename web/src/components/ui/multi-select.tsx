@@ -1,5 +1,5 @@
-import { Plus, Search, X } from 'lucide-react';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { ArrowRight, Plus, Search, X, type LucideIcon } from 'lucide-react';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -40,6 +40,11 @@ interface MultiSelectProps {
   disabled?: boolean;
   loading?: boolean;
   testId?: string;
+  /**
+   * The expense form's card look (styles/expense-form.css): this icon in a tile beside the title, a
+   * "None selected" pill on the right and round chips. Same behaviour.
+   */
+  cardIcon?: LucideIcon;
 }
 
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -67,6 +72,7 @@ export function MultiSelect({
   disabled = false,
   loading = false,
   testId,
+  cardIcon: CardIcon,
 }: MultiSelectProps) {
   const id = useId();
   const [query, setQuery] = useState('');
@@ -108,33 +114,43 @@ export function MultiSelect({
     else if (canCreate) void create();
   }
 
+  const card = CardIcon !== undefined;
+  const chips = card ? 'xf-chips' : 'flex flex-wrap gap-2';
   const optionButton = (o: MultiSelectOption) => (
     <button
       key={o.id}
       type="button"
       disabled={disabled}
       onClick={() => add(o.id)}
-      className="inline-flex h-10 items-center gap-1 rounded-lg border border-input bg-card px-3.5 text-sm font-medium transition-[background-color,border-color,transform] duration-150 hover:border-primary/40 hover:bg-primary-soft/60 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-9"
+      className={
+        card
+          ? 'xf-chip disabled:opacity-50'
+          : 'inline-flex h-10 items-center gap-1 rounded-lg border border-input bg-card px-3.5 text-sm font-medium transition-[background-color,border-color,transform] duration-150 hover:border-primary/40 hover:bg-primary-soft/60 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-9'
+      }
     >
-      <Plus className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      <Plus className={card ? undefined : 'size-3.5 text-muted-foreground'} aria-hidden="true" />
       {o.name}
     </button>
   );
 
-  return (
-    <fieldset className="space-y-2" aria-describedby={error ? `${id}-error` : undefined} data-testid={testId}>
-      <legend className={cn('text-sm font-medium', labelClassName)}>{label}</legend>
-      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
-
-      <ul className="flex min-h-9 flex-wrap gap-2" aria-label={`Selected ${noun === 'category' ? 'categories' : `${noun}s`}`}>
-        {selected.length === 0 && <li className="self-center text-sm text-muted-foreground">None selected</li>}
+  const selectedList = (
+      <ul
+        className={card ? (selected.length > 0 ? 'xf-chips' : undefined) : 'flex min-h-9 flex-wrap gap-2'}
+        aria-label={`Selected ${noun === 'category' ? 'categories' : `${noun}s`}`}
+      >
+        {selected.length === 0 && <li className={card ? 'xf-pill' : 'self-center text-sm text-muted-foreground'}>None selected</li>}
         {selected.map((sid, index) => {
           const o = byId.get(sid);
           const name = o?.name ?? 'Unknown';
           return (
             <li
               key={sid}
-              className="inline-flex h-10 animate-fade-in items-center gap-1.5 rounded-lg border border-primary/40 bg-primary-soft pl-3.5 pr-1 text-sm font-semibold text-primary-soft-foreground md:h-9"
+              className={
+                card
+                  ? 'xf-chip animate-fade-in'
+                  : 'inline-flex h-10 animate-fade-in items-center gap-1.5 rounded-lg border border-primary/40 bg-primary-soft pl-3.5 pr-1 text-sm font-semibold text-primary-soft-foreground md:h-9'
+              }
+              data-chosen={card || undefined}
             >
               <span>{name}</span>
               {o && !o.isActive && <span className="text-xs text-muted-foreground">(archived)</span>}
@@ -154,10 +170,42 @@ export function MultiSelect({
           );
         })}
       </ul>
+  );
+
+  return (
+    <fieldset
+      className={card ? 'xf-pick' : 'space-y-2'}
+      aria-labelledby={card ? `${id}-title` : undefined}
+      aria-describedby={error ? `${id}-error` : undefined}
+      data-testid={testId}
+    >
+      {CardIcon ? (
+        <>
+          <div className="xf-pick-head">
+            <span className="xf-tile" style={{ '--s': 53 } as CSSProperties}>
+              <CardIcon aria-hidden="true" />
+            </span>
+            <div>
+              <p id={`${id}-title`} className="xf-title">
+                {label}
+              </p>
+              {hint && <div className="xf-note">{hint}</div>}
+            </div>
+            {selected.length === 0 && selectedList}
+          </div>
+          {selected.length > 0 && selectedList}
+        </>
+      ) : (
+        <>
+          <legend className={cn('text-sm font-medium', labelClassName)}>{label}</legend>
+          {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+          {selectedList}
+        </>
+      )}
 
       {/* Phones: results are listed below this field, so it moves to the top of the screen when the
           keyboard opens (clear of the sticky header) instead of leaving the results behind it. */}
-      <div ref={searchRef} data-search-field className="relative scroll-mt-[calc(4.5rem+env(safe-area-inset-top))]">
+      <div ref={searchRef} data-search-field className={cn('relative scroll-mt-[calc(4.5rem+env(safe-area-inset-top))]', card && 'xf-search')}>
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           ref={inputRef}
@@ -187,18 +235,23 @@ export function MultiSelect({
       {suggested.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">{suggestedLabel ?? 'Suggested'}</p>
-          <div className="flex flex-wrap gap-2">{suggested.map(optionButton)}</div>
+          <div className={chips}>{suggested.map(optionButton)}</div>
         </div>
       )}
       {visibleOthers.length > 0 && (
         <div className="space-y-1.5">
           {suggested.length > 0 && <p className="text-xs font-medium text-muted-foreground">All {noun === 'category' ? 'categories' : `${noun}s`}</p>}
-          <div className="flex flex-wrap gap-2">{visibleOthers.map(optionButton)}</div>
+          <div className={chips}>{visibleOthers.map(optionButton)}</div>
         </div>
       )}
       {!showAll && q === '' && others.length > COLLAPSED_COUNT && (
-        <button type="button" className="text-xs text-primary underline-offset-2 hover:underline" onClick={() => setShowAll(true)}>
+        <button
+          type="button"
+          className={card ? 'xf-link xf-showall' : 'text-xs text-primary underline-offset-2 hover:underline'}
+          onClick={() => setShowAll(true)}
+        >
           Show all {others.length}
+          {card && <ArrowRight aria-hidden="true" />}
         </button>
       )}
       {q !== '' && available.length === 0 && !canCreate && (

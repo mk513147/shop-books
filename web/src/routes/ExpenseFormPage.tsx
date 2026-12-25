@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Page, PageHeader } from '@/components/layout/PageHeader';
 import { ErrorState, LoadingState } from '@/components/states';
 import { useCategories } from '@/features/categories/categories-api';
 import { useCreateExpense, useExpense, useUpdateExpense } from '@/features/expenses/expenses-api';
 import { ExpenseForm } from '@/features/expenses/ExpenseForm';
+import { ExpenseFormFrame } from '@/features/expenses/ExpenseFormHeader';
 import { reloadDiscardingChanges } from '@/features/system/leave-guard';
 import { newIdempotencyKey } from '@/lib/ids';
 
@@ -17,8 +17,11 @@ export function NewExpensePage() {
   const [idempotencyKey] = useState(newIdempotencyKey);
 
   return (
-    <Page width="entry">
-      <PageHeader compact title="Add expense" back={{ to: '/expenses', label: 'Expenses' }} />
+    <ExpenseFormFrame
+      title="Add expense"
+      description="Record a new expense and keep your shop books up to date."
+      back={{ to: '/expenses', label: 'Expenses' }}
+    >
       {categories.isPending && <LoadingState label="Loading categories…" />}
       {categories.isError && <ErrorState error={categories.error} onRetry={() => void categories.refetch()} />}
       {categories.isSuccess && (
@@ -30,7 +33,7 @@ export function NewExpensePage() {
           onDone={(expense, notice) => navigate(`/expenses/${expense.id}`, { replace: true, state: { notice } })}
         />
       )}
-    </Page>
+    </ExpenseFormFrame>
   );
 }
 
@@ -61,8 +64,11 @@ export function EditExpensePage() {
   }
 
   return (
-    <Page width="entry">
-      <PageHeader compact title="Edit expense" back={{ to: `/expenses/${current.id}`, label: 'Expense details' }} />
+    <ExpenseFormFrame
+      title="Edit expense"
+      description="Correct or complete this expense."
+      back={{ to: `/expenses/${current.id}`, label: 'Expense details' }}
+    >
       {changedElsewhere && (
         <div role="status" className="mb-4 space-y-2 callout callout-warning p-4" data-testid="changed-elsewhere">
           <p>
@@ -83,6 +89,6 @@ export function EditExpensePage() {
         onSubmit={(input, baseVersion) => update.mutateAsync({ id: current.id, version: baseVersion ?? current.version, ...input })}
         onDone={(expense, notice) => navigate(`/expenses/${expense.id}`, { replace: true, state: { notice } })}
       />
-    </Page>
+    </ExpenseFormFrame>
   );
 }

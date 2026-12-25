@@ -11,6 +11,7 @@ import { CustomerTransactionPage } from '@/routes/CustomerTransactionPage';
 import { SalesmanDetailPage } from '@/routes/SalesmanDetailPage';
 import { SalesmenPage } from '@/routes/SalesmenPage';
 import { DashboardPage } from '@/routes/DashboardPage';
+import { AllExpensesPage } from '@/routes/AllExpensesPage';
 import { ExpenseDetailPage } from '@/routes/ExpenseDetailPage';
 import { EditExpensePage, NewExpensePage } from '@/routes/ExpenseFormPage';
 import { ExpensesPage } from '@/routes/ExpensesPage';
@@ -47,6 +48,7 @@ export function AppRoutes() {
           <Route index element={<DashboardPage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/expenses/new" element={<NewExpensePage />} />
+          <Route path="/expenses/all" element={<AllExpensesPage />} />
           <Route path="/expenses/:id" element={<ExpenseDetailPage />} />
           <Route path="/expenses/:id/edit" element={<EditExpensePage />} />
           <Route path="/categories" element={<CategoriesPage />} />

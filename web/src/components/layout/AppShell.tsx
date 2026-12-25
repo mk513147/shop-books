@@ -1,7 +1,7 @@
 import { BookMarked, Keyboard, KeyRound, LogOut, Menu, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { NAV_GROUPS, navItemsFor, type NavItem } from '@/app/navigation';
+import { isNavItemActive, NAV_GROUPS, navItemsFor, type NavItem } from '@/app/navigation';
 import { Dialog } from '@/components/ui/dialog';
 import { ThemeSwitch } from '@/components/ui/theme-switch';
 import { useAuth } from '@/features/auth/auth-context';
@@ -60,19 +60,16 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 function SidebarLink({ item }: { item: NavItem }) {
   const Icon = item.icon;
+  const isActive = isNavItemActive(item, useLocation().pathname);
   return (
-    <NavLink to={item.to} end={item.to === '/'} className={navLinkClass}>
-      {({ isActive }) => (
-        <>
-          <Icon
-            className={cn('size-[1.125rem] transition-colors', isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          {item.label}
-        </>
-      )}
-    </NavLink>
+    <Link to={item.to} aria-current={isActive ? 'page' : undefined} className={navLinkClass({ isActive })}>
+      <Icon
+        className={cn('size-[1.125rem] transition-colors', isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
+      {item.label}
+    </Link>
   );
 }
 
@@ -150,16 +147,15 @@ function BottomNav({ items }: { items: NavItem[] }) {
   const more = items.filter((i) => !i.mobileTab);
   const moreActive = more.some((i) => location.pathname.startsWith(i.to)) || location.pathname === '/change-password';
 
-  const tab = (item: NavItem) => (
-    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => cn(tabClass, isActive && 'font-semibold text-foreground')}>
-      {({ isActive }) => (
-        <>
-          <TabIcon icon={item.icon} active={isActive} />
-          {item.mobileLabel ?? item.label}
-        </>
-      )}
-    </NavLink>
-  );
+  const tab = (item: NavItem) => {
+    const isActive = isNavItemActive(item, location.pathname);
+    return (
+      <Link key={item.to} to={item.to} aria-current={isActive ? 'page' : undefined} className={cn(tabClass, isActive && 'font-semibold text-foreground')}>
+        <TabIcon icon={item.icon} active={isActive} />
+        {item.mobileLabel ?? item.label}
+      </Link>
+    );
+  };
 
   return (
     <>

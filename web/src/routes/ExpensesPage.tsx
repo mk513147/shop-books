@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useBrands } from '@/features/brands/brands-api';
 import { useCategories } from '@/features/categories/categories-api';
+import { ExpenseTabs } from '@/features/expenses/ExpenseTabs';
 import { PAYMENT_MODE_LABELS, PAYMENT_MODES, useExpenseList, useRecorders } from '@/features/expenses/expenses-api';
 import { supplierDisplayName, useSuppliers } from '@/features/suppliers/suppliers-api';
 import { formatDate } from '@/lib/dates';
@@ -184,6 +185,8 @@ export function ExpensesPage() {
           </>
         }
       />
+
+      <ExpenseTabs />
 
       <div className="flex flex-col gap-2 md:flex-row md:items-center">
         <form

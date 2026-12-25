@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronsUpDown, Search, X } from 'lucide-react';
 import { useEffect, useId, useState, type ComponentType, type ReactNode } from 'react';
 import { Dialog, SEARCH_SHEET_CLASS } from '@/components/ui/dialog';
 import { controlClass } from '@/components/ui/input';
@@ -31,6 +31,8 @@ interface SearchSelectProps {
   loading?: boolean;
   /** Shown under the list when nothing matches / there are no options. */
   emptyText?: ReactNode;
+  /** Plain down arrow, like a native select. */
+  plainChevron?: boolean;
   /** Extra row at the end of the list (e.g. "Add a new supplier"). */
   footer?: ReactNode;
 }
@@ -56,7 +58,9 @@ export function SearchSelect({
   loading = false,
   emptyText,
   footer,
+  plainChevron = false,
 }: SearchSelectProps) {
+  const Chevron = plainChevron ? ChevronDown : ChevronsUpDown;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -97,7 +101,7 @@ export function SearchSelect({
             {value ? value.name : placeholder}
             {value && value.isActive === false && <span className="text-muted-foreground"> (archived)</span>}
           </span>
-          {(!value || noneLabel === null) && <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+          {(!value || noneLabel === null) && <Chevron className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
         </button>
         {value && noneLabel !== null && !disabled && (
           <button

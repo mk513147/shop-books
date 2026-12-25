@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronsUpDown, Loader2, Plus, Search, Tag, Truck, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronsUpDown, Loader2, Plus, Search, Tag, Truck, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Dialog, SEARCH_SHEET_CLASS } from '@/components/ui/dialog';
 import { controlClass } from '@/components/ui/input';
@@ -80,6 +80,8 @@ interface SupplierPickerProps {
    * applies the same rule when the payment is saved.
    */
   outstandingOnly?: boolean;
+  /** Plain down arrow, like a native select. */
+  plainChevron?: boolean;
 }
 
 /** A category or brand the list is narrowed to. */
@@ -111,7 +113,9 @@ export function SupplierPicker({
   invalid,
   describedBy,
   outstandingOnly = false,
+  plainChevron = false,
 }: SupplierPickerProps) {
+  const Chevron = plainChevron ? ChevronDown : ChevronsUpDown;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -239,7 +243,7 @@ export function SupplierPicker({
             {value ? value.name : (noneLabel ?? 'Choose a supplier')}
             {value && !value.isActive && <span className="text-muted-foreground"> (archived)</span>}
           </span>
-          {(!value || noneLabel === null) && <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+          {(!value || noneLabel === null) && <Chevron className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
         </button>
         {value && noneLabel !== null && (
           <button
