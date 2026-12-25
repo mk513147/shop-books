@@ -22,6 +22,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     documentStorage: { driver: 'local', directory: path.join(tmpdir(), 'shop-books-test-documents') },
     shopName: 'Test Shop',
     email: { provider: 'outbox', from: 'Test Shop <reports@example.test>', outboxDirectory: path.join(tmpdir(), 'shop-books-test-outbox') },
+    whatsapp: { provider: 'none' },
     reportScheduler: { enabled: false, intervalMs: 60_000 },
     cookie: { name: 'sb_session', secure: false, sameSite: 'lax' },
     ...overrides,

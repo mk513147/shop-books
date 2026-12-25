@@ -4,6 +4,7 @@ import type { Database } from '../../database/connection.js';
 import { getActor } from '../../middleware/auth.js';
 import { NotFoundError } from '../../utils/errors.js';
 import type { EmailSender } from '../email/email.js';
+import type { WhatsAppSender } from '../whatsapp/whatsapp.js';
 import { createManualJob, listAttempts, listDeliveries, previewEmail, retryDelivery } from './deliveries.service.js';
 import { addRecipient, getSettings, listRecipients, updateRecipient, updateSettings } from './settings.service.js';
 
@@ -25,6 +26,20 @@ const name = z
   .nullish()
   .transform((v) => (v ? v : null));
 
+/** Stored as +<country code><number>. A plain 10-digit Indian mobile number gets +91. */
+const phone = z
+  .string()
+  .trim()
+  .max(30, 'Enter a valid WhatsApp number')
+  .transform((v) => v.replace(/[\s().-]/g, ''))
+  .transform((v) => (/^[6-9]\d{9}$/.test(v) ? `+91${v}` : /^0[6-9]\d{9}$/.test(v) ? `+91${v.slice(1)}` : /^91[6-9]\d{9}$/.test(v) ? `+${v}` : v))
+  .pipe(
+    z
+      .string()
+      .regex(/^\+[1-9]\d{7,14}$/, 'Enter a 10-digit mobile number, or the full number starting with + and the country code')
+      .refine((v) => !v.startsWith('+91') || /^\+91[6-9]\d{9}$/.test(v), 'An Indian mobile number has 10 digits and starts with 6, 7, 8 or 9'),
+  );
+
 const settingsSchema = z.strictObject({
   enabled: z.boolean(),
   deliveryDay: z.number().int().min(1, 'Choose a day from 1 to 28').max(28, 'Choose a day from 1 to 28'),
@@ -32,9 +47,11 @@ const settingsSchema = z.strictObject({
   includeExcel: z.boolean(),
   version: z.number().int().positive(),
 });
-const recipientCreateSchema = z.strictObject({ email, name });
+const recipientCreateSchema = z
+  .strictObject({ email: email.optional(), phone: phone.optional(), name })
+  .refine((v) => (v.email === undefined) !== (v.phone === undefined), 'Enter an e-mail address or a WhatsApp number');
 const recipientUpdateSchema = z
-  .strictObject({ email: email.optional(), name: name.optional(), isActive: z.boolean().optional(), version: z.number().int().positive() })
+  .strictObject({ email: email.optional(), phone: phone.optional(), name: name.optional(), isActive: z.boolean().optional(), version: z.number().int().positive() })
   .refine((v) => Object.keys(v).length > 1, 'Nothing to update');
 const deliveriesQuerySchema = z.object({
   period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
@@ -45,12 +62,13 @@ const deliveriesQuerySchema = z.object({
 const monthSchema = z.object({ year: z.coerce.number().int().min(2000).max(2100), month: z.coerce.number().int().min(1).max(12) });
 
 /**
- * Monthly e-mail report configuration and delivery history. OWNER ONLY (mounted behind
+ * Monthly report configuration (e-mail and WhatsApp) and delivery history. OWNER ONLY (mounted behind
  * requireRole('owner')); every change is audited and session-bound.
  */
 export function createMonthlyReportsRouter({
   db,
   sender,
+  whatsappSender,
   shopName,
   from,
   schedulerEnabled,
@@ -58,6 +76,7 @@ export function createMonthlyReportsRouter({
 }: {
   db: Database;
   sender: EmailSender;
+  whatsappSender: WhatsAppSender;
   shopName: string;
   from: string;
   schedulerEnabled: boolean;
@@ -71,14 +90,15 @@ export function createMonthlyReportsRouter({
     from,
     schedulerEnabled,
   });
+  const whatsapp = () => ({ provider: whatsappSender.provider, deliversForReal: whatsappSender.deliversForReal });
 
   router.get('/settings', async (_req, res) => {
-    res.json({ settings: await getSettings(db), email: provider() });
+    res.json({ settings: await getSettings(db), email: provider(), whatsapp: whatsapp() });
   });
 
   router.put('/settings', async (req, res) => {
     const { version, ...input } = settingsSchema.parse(req.body);
-    res.json({ settings: await updateSettings(db, input, version, getActor(res)), email: provider() });
+    res.json({ settings: await updateSettings(db, input, version, getActor(res)), email: provider(), whatsapp: whatsapp() });
   });
 
   router.get('/recipients', async (_req, res) => {
@@ -86,7 +106,9 @@ export function createMonthlyReportsRouter({
   });
 
   router.post('/recipients', async (req, res) => {
-    res.status(201).json({ recipient: await addRecipient(db, recipientCreateSchema.parse(req.body), getActor(res)) });
+    const input = recipientCreateSchema.parse(req.body);
+    const recipient = await addRecipient(db, { email: input.email ?? null, phone: input.phone ?? null, name: input.name }, getActor(res));
+    res.status(201).json({ recipient });
   });
 
   router.patch('/recipients/:id', async (req, res) => {

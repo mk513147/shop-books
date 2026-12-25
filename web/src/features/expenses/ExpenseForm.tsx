@@ -172,7 +172,7 @@ const STATUS_OPTIONS: { value: PaymentStatus; label: string }[] = [
   { value: 'none', label: 'Not paid yet' },
 ];
 
-const GROUP = 'relative mt-6 space-y-4 border-t pt-5 md:mt-8 md:pt-7 lg:mt-4 lg:space-y-3 lg:pt-4';
+const GROUP = 'relative mt-6 space-y-4 border-t pt-5 md:mt-8 md:pt-7 lg:mt-3 lg:space-y-2.5 lg:pt-3';
 /** Desktop: the first group of a column has nothing above it to be separated from. */
 const COLUMN_TOP = 'lg:mt-0 lg:border-t-0 lg:pt-0';
 const COLUMN_TOP_XL = 'xl:mt-0 xl:border-t-0 xl:pt-0';
@@ -185,9 +185,9 @@ const COLUMN_TOP_XL = 'xl:mt-0 xl:border-t-0 xl:pt-0';
 function Group({ title, hint, className, children }: { title: string; hint?: string; className?: string; children: ReactNode }) {
   const id = `expense-group-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
   return (
-    <section aria-labelledby={id} className={cn(GROUP, 'md:space-y-5 lg:space-y-3', className)} data-testid="expense-group">
+    <section aria-labelledby={id} className={cn(GROUP, 'md:space-y-5 lg:space-y-2.5', className)} data-testid="expense-group">
       <div className="space-y-1 lg:sr-only">
-        <h2 id={id} className="text-base font-semibold tracking-tight md:text-lg">
+        <h2 id={id} className="text-lg font-semibold tracking-tight md:text-xl">
           {title}
         </h2>
         {hint && <p className="text-sm text-muted-foreground max-sm:hidden">{hint}</p>}
@@ -200,6 +200,11 @@ function Group({ title, hint, className, children }: { title: string; hint?: str
 /** A tappable choice (brand, supplier, payment method); selected = aria-checked / aria-pressed. */
 const CHIP =
   'inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm lg:min-h-9 lg:px-3 font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-primary-soft aria-checked:text-primary-soft-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
+
+/** The main questions of the form (amount, category, payment, date). */
+const TITLE = 'text-lg font-semibold leading-snug tracking-tight lg:leading-6';
+/** The other field names. */
+const FIELD_LABEL = 'text-base font-medium leading-snug lg:leading-5';
 
 /** Larger, easier controls on phones and tablets (48px tall, 16px text); compact on desktop. */
 const BIG_CONTROL = 'h-12 text-base md:h-12 md:text-base lg:h-10';
@@ -805,7 +810,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
             <div className="min-w-0 lg:row-span-2 xl:row-span-1">
             {/* Amount: the first and largest thing on the screen. */}
             <div className="space-y-2">
-              <label htmlFor="amount" className="block text-base font-semibold">
+              <label htmlFor="amount" className={cn('block', TITLE, 'text-xl')}>
                 Total expense amount
               </label>
               <div className="relative">
@@ -814,7 +819,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                 </span>
                 <Input
                   id="amount"
-                  inputMode="decimal"
+                  money
                   autoComplete="off"
                   enterKeyHint="next"
                   placeholder="0.00"
@@ -855,6 +860,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
               <Field
                 id="supplier"
                 label="Supplier (optional)"
+                labelClassName={FIELD_LABEL}
                 error={errors.supplierId?.message}
                 hint={
                   <button
@@ -973,6 +979,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
               <Field
                 id="brand"
                 label="Brand (optional)"
+                labelClassName={FIELD_LABEL}
                 error={errors.brandId?.message}
                 hint={supplier ? undefined : 'Choosing a brand finds its supplier.'}
               >
@@ -1044,6 +1051,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
             <Group title="What was it for?" className={COLUMN_TOP}>
               <MultiSelect
                 label="Category"
+                labelClassName={TITLE}
                 noun="category"
                 options={categoryOptions}
                 selected={categoryIds}
@@ -1078,8 +1086,8 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
             <div className="min-w-0">
             <Group title="Payment" className={COLUMN_TOP_XL}>
               {status !== null && (
-                <div className="space-y-2">
-                  <p id="payment-status-label" className="text-sm font-medium">
+                <div className="space-y-2 lg:space-y-1">
+                  <p id="payment-status-label" className={TITLE}>
                     Was it paid?
                   </p>
                   <div role="radiogroup" aria-labelledby="payment-status-label" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-muted p-1" data-testid="payment-status">
@@ -1111,8 +1119,8 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
               )}
 
               {compactPayment && status !== 'none' && (
-                <div className="space-y-2">
-                  <p id="payment-method-label" className="text-sm font-medium">
+                <div className="space-y-2 lg:space-y-1">
+                  <p id="payment-method-label" className={TITLE}>
                     Paid by
                   </p>
                   <div role="radiogroup" aria-labelledby="payment-method-label" className="flex flex-wrap gap-2" data-testid="payment-method">
@@ -1150,7 +1158,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                         )}
                       >
                         <div className="min-w-0 space-y-1.5">
-                          <label htmlFor={`payment-${i}-amount`} className="block text-sm font-medium">
+                          <label htmlFor={`payment-${i}-amount`} className={cn('block', FIELD_LABEL)}>
                             Amount paid{suffix}
                           </label>
                           <div className="relative">
@@ -1159,7 +1167,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                             </span>
                             <Input
                               id={`payment-${i}-amount`}
-                              inputMode="decimal"
+                              money
                               autoComplete="off"
                               enterKeyHint="next"
                               placeholder="0.00"
@@ -1174,7 +1182,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                           </div>
                         </div>
                         <div className="min-w-0 space-y-1.5">
-                          <label htmlFor={`payment-${i}-method`} className="block text-sm font-medium">
+                          <label htmlFor={`payment-${i}-method`} className={cn('block', FIELD_LABEL)}>
                             Payment method{suffix}
                           </label>
                           <Select
@@ -1260,7 +1268,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
 
             <section aria-label="Date and more details" className={GROUP} data-testid="expense-group">
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor="expenseDate" className="text-base font-semibold lg:text-sm lg:font-medium">
+                <label htmlFor="expenseDate" className={TITLE}>
                   Expense date
                 </label>
                 <Input
@@ -1290,8 +1298,8 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   </span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div className="space-y-5 border-t px-4 pb-4 pt-4 lg:space-y-3 lg:border-t-0 lg:p-0">
-                  <Field id="description" label="Description (optional)" error={errors.description?.message} hint={<span className="lg:hidden">For example the shop name, or what was bought.</span>}>
+                <div className="space-y-5 border-t px-4 pb-4 pt-4 lg:space-y-2.5 lg:border-t-0 lg:p-0">
+                  <Field id="description" label="Description (optional)" labelClassName={FIELD_LABEL} error={errors.description?.message} hint={<span className="lg:hidden">For example the shop name, or what was bought.</span>}>
                     <Input
                       id="description"
                       autoComplete="off"
@@ -1304,6 +1312,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                   <Field
                     id="invoiceReference"
                     label="Bill number (optional)"
+                    labelClassName={FIELD_LABEL}
                     error={errors.invoiceReference?.message}
                     className="lg:flex lg:flex-wrap lg:items-center lg:gap-x-3 lg:gap-y-1.5 lg:space-y-0 lg:[&>p]:basis-full"
                   >
@@ -1320,6 +1329,7 @@ export function ExpenseForm({ initial, categories, submitLabel, cancelTo, onSubm
                     (showExtraBrands ? (
                       <MultiSelect
                         label="Other brands (optional)"
+                        labelClassName={FIELD_LABEL}
                         noun="brand"
                         options={extraBrandOptions}
                         selected={extraBrandIds.filter((id) => id !== brandId)}

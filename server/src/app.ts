@@ -9,6 +9,7 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { requestId } from './middleware/requestId.js';
 import { createDocumentStorage, type DocumentStorage } from './modules/documents/storage.js';
 import { createEmailSender, type EmailSender } from './modules/email/email.js';
+import { createWhatsAppSender, type WhatsAppSender } from './modules/whatsapp/whatsapp.js';
 import { createApiRouter } from './routes/index.js';
 
 export interface AppDeps {
@@ -19,6 +20,8 @@ export interface AppDeps {
   storage?: DocumentStorage;
   /** Outgoing e-mail; built from config.email when not supplied (tests inject a recording sender). */
   emailSender?: EmailSender;
+  /** Outgoing WhatsApp messages; built from config.whatsapp when not supplied (tests inject a recording sender). */
+  whatsappSender?: WhatsAppSender;
   /** Called when monthly-report work was queued (the server process passes scheduler.nudge). */
   onReportQueued?: () => void;
 }
@@ -31,6 +34,7 @@ export function createApp({
   logger,
   storage = createDocumentStorage(config.documentStorage),
   emailSender = createEmailSender(config.email),
+  whatsappSender = createWhatsAppSender(config.whatsapp),
   onReportQueued,
 }: AppDeps): Express {
   const app = express();
@@ -68,7 +72,7 @@ export function createApp({
   );
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
-  app.use('/api/v1', createApiRouter({ db, config, storage, emailSender, onReportQueued }));
+  app.use('/api/v1', createApiRouter({ db, config, storage, emailSender, whatsappSender, onReportQueued }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

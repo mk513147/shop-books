@@ -5,6 +5,7 @@ import { createPool } from './database/connection.js';
 import { DocumentQueueWorker } from './modules/documents/documentQueue.js';
 import { createDocumentStorage } from './modules/documents/storage.js';
 import { createEmailSender } from './modules/email/email.js';
+import { createWhatsAppSender } from './modules/whatsapp/whatsapp.js';
 import { ReportScheduler } from './modules/monthlyReports/scheduler.js';
 import { createLogger } from './utils/logger.js';
 
@@ -25,10 +26,12 @@ function main(): void {
   const logger = createLogger(config);
   const pool = createPool(config, logger);
   const emailSender = createEmailSender(config.email);
-  // Monthly e-mail reports: a timer in this process; all state and locking are in PostgreSQL.
+  const whatsappSender = createWhatsAppSender(config.whatsapp);
+  // Monthly reports (e-mail and WhatsApp): a timer in this process; all state and locking are in PostgreSQL.
   const scheduler = new ReportScheduler({
     db: pool,
     sender: emailSender,
+    whatsappSender,
     shopName: config.shopName,
     from: config.email.from,
     logger,
@@ -41,11 +44,11 @@ function main(): void {
   });
   // Uploads accepted while the desktop storage agent was offline wait in PostgreSQL until delivered.
   const documentQueue = new DocumentQueueWorker({ db: pool, storage, logger, intervalMs: 60_000 });
-  const app = createApp({ config, db: pool, logger, emailSender, storage, onReportQueued: () => scheduler.nudge() });
+  const app = createApp({ config, db: pool, logger, emailSender, whatsappSender, storage, onReportQueued: () => scheduler.nudge() });
   if (storage.driver === 'agent') documentQueue.start();
   if (storage.driver === 'disabled') logger.info('Bill attachments are postponed: document storage is disabled (uploads are refused)');
   if (config.reportScheduler.enabled) scheduler.start();
-  logger.info({ emailProvider: emailSender.provider, scheduler: config.reportScheduler.enabled }, 'Monthly report scheduler configured');
+  logger.info({ emailProvider: emailSender.provider, whatsappProvider: whatsappSender.provider, scheduler: config.reportScheduler.enabled }, 'Monthly report scheduler configured');
 
   const onListening = () => logger.info({ port: config.port, host: config.host ?? 'all interfaces', env: config.nodeEnv }, 'Shop-Books API listening');
   const server = config.host ? app.listen(config.port, config.host, onListening) : app.listen(config.port, onListening);

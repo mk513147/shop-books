@@ -2,13 +2,16 @@ import type pg from 'pg';
 import type { Logger } from 'pino';
 import type { Database } from '../../database/connection.js';
 import { withTransaction } from '../../database/transaction.js';
-import { EmailSendError, type EmailAttachment, type EmailSender } from '../email/email.js';
+import { SendError } from '../messaging/sendError.js';
+import type { EmailAttachment, EmailSender } from '../email/email.js';
 import { workbookBuffer } from '../exports/excel.js';
 import { buildMonthlyWorkbook } from '../exports/exports.service.js';
 import { monthLabel } from '../reports/period.js';
 import { monthlySummary } from '../reports/reports.service.js';
 import { SCHEDULED_AT_SQL } from './settings.service.js';
 import { renderMonthlyEmail } from './template.js';
+import { monthlyWhatsAppParameters } from './whatsappTemplate.js';
+import type { WhatsAppSender } from '../whatsapp/whatsapp.js';
 
 /**
  * Monthly report scheduler. Runs inside the API process on a timer, but ALL state lives in
@@ -16,7 +19,7 @@ import { renderMonthlyEmail } from './template.js';
  *
  *  - one tick at a time across instances: pg_try_advisory_lock(SCHEDULER_LOCK_KEY);
  *  - a month's job is created at most once (report_jobs.period_start UNIQUE);
- *  - one delivery per recipient per month (UNIQUE (job_id, recipient_email));
+ *  - one delivery per recipient per month (UNIQUE (job_id, recipient_email) / (job_id, recipient_phone));
  *  - a delivery is claimed with FOR UPDATE SKIP LOCKED and moved to `processing` before sending;
  *  - sent/simulated deliveries are final (trigger), so a successful recipient is never re-sent
  *    because another recipient failed;
@@ -38,6 +41,7 @@ const MAX_PER_TICK = 50;
 export interface SchedulerDeps {
   db: Database;
   sender: EmailSender;
+  whatsappSender: WhatsAppSender;
   shopName: string;
   from: string;
   logger?: Logger;
@@ -56,7 +60,8 @@ export interface TickResult {
 interface ClaimedDelivery {
   id: string;
   job_id: string;
-  recipient_email: string;
+  recipient_email: string | null;
+  recipient_phone: string | null;
   attempt_count: number;
   period_start: string;
   include_excel: boolean;
@@ -67,6 +72,7 @@ interface JobContent {
   html: string;
   text: string;
   attachments: EmailAttachment[];
+  whatsappParameters: string[];
 }
 
 export class ReportScheduler {
@@ -169,7 +175,7 @@ export class ReportScheduler {
           FOR UPDATE SKIP LOCKED`,
         [now, STALE_PROCESSING_MS / 1000],
       );
-      const message = 'Interrupted while sending (the server stopped). The e-mail may or may not have been delivered; retry only if the recipient did not receive it.';
+      const message = 'Interrupted while sending (the server stopped). The report may or may not have been delivered; retry only if the recipient did not receive it.';
       for (const d of stale.rows) {
         await client.query(
           `UPDATE report_deliveries SET status = 'failed', locked_at = NULL, last_error = $2 WHERE id = $1`,
@@ -194,8 +200,9 @@ export class ReportScheduler {
     return withTransaction(this.deps.db, async (client) => {
       const row = (
         await client.query<ClaimedDelivery & { recipient_ok: boolean }>(
-          `SELECT d.id, d.job_id, d.recipient_email, d.attempt_count, j.period_start::text AS period_start, j.include_excel,
-                  COALESCE(r.is_active AND r.email = d.recipient_email, false) AS recipient_ok
+          `SELECT d.id, d.job_id, d.recipient_email, d.recipient_phone, d.attempt_count, j.period_start::text AS period_start, j.include_excel,
+                  COALESCE(r.is_active AND r.email IS NOT DISTINCT FROM d.recipient_email
+                           AND r.phone IS NOT DISTINCT FROM d.recipient_phone, false) AS recipient_ok
              FROM report_deliveries d JOIN report_jobs j ON j.id = d.job_id
              LEFT JOIN report_recipients r ON r.id = d.recipient_id
             WHERE d.status IN ('pending', 'retry_scheduled') AND d.next_attempt_at <= $1
@@ -245,7 +252,7 @@ export class ReportScheduler {
             content: await workbookBuffer(wb),
           });
         }
-        return { ...rendered, attachments };
+        return { ...rendered, attachments, whatsappParameters: monthlyWhatsAppParameters(summary, this.deps.shopName) };
       })();
       cache.set(d.job_id, entry);
     }
@@ -258,30 +265,32 @@ export class ReportScheduler {
     let outcome: { status: string; attempt: string; provider: string | null; messageId: string | null; error: string | null; retryAt: Date | null };
     try {
       const content = await this.content(d, cache);
-      const result = await this.deps.sender.send({
-        from: this.deps.from,
-        to: d.recipient_email,
-        subject: content.subject,
-        html: content.html,
-        text: content.text,
-        attachments: content.attachments,
-        idempotencyKey: d.id,
-      });
+      const result = d.recipient_phone
+        ? await this.deps.whatsappSender.send({ to: d.recipient_phone, parameters: content.whatsappParameters, deliveryId: d.id })
+        : await this.deps.sender.send({
+            from: this.deps.from,
+            to: d.recipient_email!,
+            subject: content.subject,
+            html: content.html,
+            text: content.text,
+            attachments: content.attachments,
+            idempotencyKey: d.id,
+          });
       const status = result.simulated ? 'simulated' : 'sent';
       outcome = { status, attempt: status, provider: result.provider, messageId: result.messageId, error: null, retryAt: null };
     } catch (err) {
-      const retryable = err instanceof EmailSendError ? err.retryable : true;
+      const retryable = err instanceof SendError ? err.retryable : true;
       const message = (err instanceof Error ? err.message : 'Unknown error').slice(0, 1000);
       const canRetry = retryable && d.attempt_count < MAX_ATTEMPTS;
       outcome = {
         status: canRetry ? 'retry_scheduled' : 'failed',
         attempt: canRetry ? 'retryable_failure' : 'failed',
-        provider: this.deps.sender.provider,
+        provider: (d.recipient_phone ? this.deps.whatsappSender : this.deps.sender).provider,
         messageId: null,
         error: canRetry ? message : d.attempt_count >= MAX_ATTEMPTS && retryable ? `${message} (gave up after ${MAX_ATTEMPTS} attempts)` : message,
         retryAt: canRetry ? new Date(this.now().getTime() + RETRY_DELAYS_MS[d.attempt_count - 1]!) : null,
       };
-      if (!(err instanceof EmailSendError)) this.deps.logger?.error({ err, deliveryId: d.id }, 'Monthly report generation failed');
+      if (!(err instanceof SendError)) this.deps.logger?.error({ err, deliveryId: d.id }, 'Monthly report generation failed');
     }
     await withTransaction(this.deps.db, async (client: pg.PoolClient) => {
       const finished = this.now();
@@ -321,9 +330,9 @@ export async function createJob(
   const id = inserted.rows[0]?.id ?? null;
   if (id) {
     await client.query(
-      `INSERT INTO report_deliveries (job_id, recipient_id, recipient_email, next_attempt_at)
-       SELECT $1, id, email, $2 FROM report_recipients WHERE is_active
-       ON CONFLICT (job_id, recipient_email) DO NOTHING`,
+      `INSERT INTO report_deliveries (job_id, recipient_id, recipient_email, recipient_phone, next_attempt_at)
+       SELECT $1, id, email, phone, $2 FROM report_recipients WHERE is_active
+       ON CONFLICT DO NOTHING`,
       [id, j.now],
     );
   }

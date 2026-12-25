@@ -1249,17 +1249,17 @@ function RowEditDialog({ batch, row, onClose }: { batch: ImportBatch; row: Impor
         </Field>
         <div className="space-y-1.5">
           <Field id="row-mrp" label="MRP" error={validMoney(f.mrp) ? undefined : 'An amount like 45 or 45.50'}>
-            <Input id="row-mrp" inputMode="decimal" disabled={f.noMrp} value={f.noMrp ? '' : f.mrp} onChange={(e) => set('mrp', e.target.value)} />
+            <Input id="row-mrp" money disabled={f.noMrp} value={f.noMrp ? '' : f.mrp} onChange={(e) => set('mrp', e.target.value)} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4" checked={f.noMrp} onChange={(e) => set('noMrp', e.target.checked)} /> No MRP
           </label>
         </div>
         <Field id="row-sp" label="Selling price" error={MONEY_INPUT.test(f.sellingPrice.trim()) ? undefined : 'Enter the selling price'}>
-          <Input id="row-sp" inputMode="decimal" value={f.sellingPrice} onChange={(e) => set('sellingPrice', e.target.value)} />
+          <Input id="row-sp" money value={f.sellingPrice} onChange={(e) => set('sellingPrice', e.target.value)} />
         </Field>
         <Field id="row-cost" label="Purchase price (optional)" error={validMoney(f.purchasePrice) ? undefined : 'An amount like 45 or 45.50'}>
-          <Input id="row-cost" inputMode="decimal" value={f.purchasePrice} onChange={(e) => set('purchasePrice', e.target.value)} />
+          <Input id="row-cost" money value={f.purchasePrice} onChange={(e) => set('purchasePrice', e.target.value)} />
         </Field>
         <Field id="row-sku" label="SKU">
           <Input id="row-sku" value={f.sku} onChange={(e) => set('sku', e.target.value)} />
@@ -1377,14 +1377,14 @@ function SplitDialog({ batch, row, onClose }: { batch: ImportBatch; row: ImportR
             </Field>
             <div className="space-y-1">
               <Field id={`part-${i}-mrp`} label="MRP">
-                <Input id={`part-${i}-mrp`} inputMode="decimal" disabled={p.noMrp} value={p.noMrp ? '' : p.mrp} onChange={(e) => setPart(i, { mrp: e.target.value })} />
+                <Input id={`part-${i}-mrp`} money disabled={p.noMrp} value={p.noMrp ? '' : p.mrp} onChange={(e) => setPart(i, { mrp: e.target.value })} />
               </Field>
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" className="size-4" checked={p.noMrp} onChange={(e) => setPart(i, { noMrp: e.target.checked })} /> No MRP
               </label>
             </div>
             <Field id={`part-${i}-sp`} label="Selling price">
-              <Input id={`part-${i}-sp`} inputMode="decimal" value={p.sellingPrice} onChange={(e) => setPart(i, { sellingPrice: e.target.value })} />
+              <Input id={`part-${i}-sp`} money value={p.sellingPrice} onChange={(e) => setPart(i, { sellingPrice: e.target.value })} />
             </Field>
           </fieldset>
         ))}

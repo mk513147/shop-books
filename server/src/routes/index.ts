@@ -14,6 +14,7 @@ import { createExpensesRouter } from '../modules/expenses/expenses.routes.js';
 import { createDocumentStorageStatusRouter } from '../modules/documents/documents.routes.js';
 import type { DocumentStorage } from '../modules/documents/storage.js';
 import type { EmailSender } from '../modules/email/email.js';
+import type { WhatsAppSender } from '../modules/whatsapp/whatsapp.js';
 import { createProductsRouter } from '../modules/products/products.routes.js';
 import { productImportsUnavailable } from '../modules/productImports/postponed.js';
 import { createMonthlyReportsRouter } from '../modules/monthlyReports/monthlyReports.routes.js';
@@ -29,6 +30,7 @@ export interface RouteDeps {
   config: AppConfig;
   storage: DocumentStorage;
   emailSender: EmailSender;
+  whatsappSender: WhatsAppSender;
   onReportQueued?: (() => void) | undefined;
 }
 
@@ -43,7 +45,7 @@ export interface RouteDeps {
  *   5. requirePasswordCurrent                        <- everything below needs a non-temporary password
  *   6. feature modules (owner-only ones add requireRole('owner'))
  */
-export function createApiRouter({ db, config, storage, emailSender, onReportQueued }: RouteDeps): Router {
+export function createApiRouter({ db, config, storage, emailSender, whatsappSender, onReportQueued }: RouteDeps): Router {
   const router = Router();
 
   // API responses (financial data, private documents) must never be stored by browsers or proxies.
@@ -77,6 +79,7 @@ export function createApiRouter({ db, config, storage, emailSender, onReportQueu
     createMonthlyReportsRouter({
       db,
       sender: emailSender,
+      whatsappSender,
       shopName: config.shopName,
       from: config.email.from,
       schedulerEnabled: config.reportScheduler.enabled,

@@ -18,7 +18,9 @@ export interface Delivery {
   period: string;
   periodLabel: string;
   trigger: 'schedule' | 'manual';
-  recipientEmail: string;
+  /** Exactly one of the two: an e-mail address, or a WhatsApp number (+country code). */
+  recipientEmail: string | null;
+  recipientPhone: string | null;
   scheduledFor: string;
   status: DeliveryStatus;
   attemptCount: number;
@@ -35,7 +37,8 @@ interface DeliveryRow {
   job_id: string;
   period_start: string;
   trigger: 'schedule' | 'manual';
-  recipient_email: string;
+  recipient_email: string | null;
+  recipient_phone: string | null;
   scheduled_for: Date;
   status: DeliveryStatus;
   attempt_count: number;
@@ -48,7 +51,7 @@ interface DeliveryRow {
 }
 
 const SELECT_DELIVERY = `
-  SELECT d.id, d.job_id, j.period_start::text AS period_start, j.trigger, d.recipient_email, j.scheduled_for, d.status,
+  SELECT d.id, d.job_id, j.period_start::text AS period_start, j.trigger, d.recipient_email, d.recipient_phone, j.scheduled_for, d.status,
          d.attempt_count, d.last_attempt_at, d.next_attempt_at, d.sent_at, d.provider, d.provider_message_id, d.last_error
     FROM report_deliveries d JOIN report_jobs j ON j.id = d.job_id`;
 
@@ -61,6 +64,7 @@ function toDelivery(r: DeliveryRow): Delivery {
     periodLabel: monthLabel(y, m),
     trigger: r.trigger,
     recipientEmail: r.recipient_email,
+    recipientPhone: r.recipient_phone,
     scheduledFor: r.scheduled_for.toISOString(),
     status: r.status,
     attemptCount: r.attempt_count,
@@ -91,7 +95,7 @@ export async function listDeliveries(
   const total = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM report_deliveries d JOIN report_jobs j ON j.id = d.job_id ${whereSql}`, params)).rows[0]!.n;
   params.push(q.pageSize, (q.page - 1) * q.pageSize);
   const rows = await db.query<DeliveryRow>(
-    `${SELECT_DELIVERY} ${whereSql} ORDER BY j.period_start DESC, d.created_at, d.recipient_email LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `${SELECT_DELIVERY} ${whereSql} ORDER BY j.period_start DESC, d.created_at, d.recipient_email, d.recipient_phone LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
   return {
@@ -131,11 +135,11 @@ export async function retryDelivery(db: Database, id: string, actor: Actor): Pro
     }
     const recipient = await client.query(
       `SELECT 1 FROM report_deliveries d JOIN report_recipients r ON r.id = d.recipient_id
-        WHERE d.id = $1 AND r.is_active AND r.email = d.recipient_email`,
+        WHERE d.id = $1 AND r.is_active AND r.email IS NOT DISTINCT FROM d.recipient_email AND r.phone IS NOT DISTINCT FROM d.recipient_phone`,
       [id],
     );
     if (recipient.rowCount === 0) {
-      throw new AppError(409, 'RECIPIENT_REMOVED', 'This recipient was removed or their address changed; the report will not be sent to it.');
+      throw new AppError(409, 'RECIPIENT_REMOVED', 'This recipient was removed or their address or number changed; the report will not be sent to it.');
     }
     await client.query(`UPDATE report_deliveries SET status = 'retry_scheduled', next_attempt_at = now() WHERE id = $1`, [id]);
     await recordFinancialAudit(client, {
@@ -143,8 +147,8 @@ export async function retryDelivery(db: Database, id: string, actor: Actor): Pro
       entityId: id,
       action: 'retry',
       actorUserId: actor.userId,
-      before: { status: row.status, recipient: row.recipient_email, period: row.period_start.slice(0, 7) },
-      after: { status: 'retry_scheduled', recipient: row.recipient_email, period: row.period_start.slice(0, 7) },
+      before: { status: row.status, recipient: row.recipient_email ?? row.recipient_phone, period: row.period_start.slice(0, 7) },
+      after: { status: 'retry_scheduled', recipient: row.recipient_email ?? row.recipient_phone, period: row.period_start.slice(0, 7) },
     });
     return toDelivery((await client.query<DeliveryRow>(`${SELECT_DELIVERY} WHERE d.id = $1`, [id])).rows[0]!);
   });

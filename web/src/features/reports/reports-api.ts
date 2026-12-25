@@ -197,3 +197,21 @@ export function transactionLink(t: TransactionRow): string {
   if (t.type === 'supplier_payment') return `/supplier-payments/${t.id}`;
   return `/customers/${t.entityId}/transactions/${t.id}`;
 }
+
+/** GET /reports/monthly: one month at a glance (also what the monthly e-mail sends). */
+export interface MonthlySummary {
+  year: number;
+  month: number;
+  label: string;
+  from: string;
+  to: string;
+  generatedAt: string;
+  expenses: ExpenseTotals & { previous: ExpenseTotals; changePercent: string | null };
+  categories: CategoryRow[];
+  paymentModes: { paymentMode: PaymentMode | null; count: number; amount: string; paidAtPurchase: string }[];
+  supplierActivity: { supplierExpenses: string; supplierExpenseCount: number; payments: string; paymentCount: number };
+  suppliers: { totalPayable: string; suppliersWithPayable: number; totalUnallocated: string; topPayable: { name: string; payable: string }[] };
+  customerActivity: CustomerActivity;
+  customers: { totalDue: string; customersWithDue: number; totalAdvance: string; customersWithAdvance: number };
+  notes: string[];
+}

@@ -83,7 +83,7 @@ Suggested routine: run the report after every restore and monthly; run `--verify
 
 **Scheduler**: runs inside each API process (`REPORT_SCHEDULER_ENABLED`, default on outside tests; `REPORT_SCHEDULER_INTERVAL_SECONDS`, default 60). The API must therefore be running around the delivery time; if it is down, the report goes out on the first tick after it comes back. Several API instances are safe (advisory lock). No OS cron job is needed. Keep the server clock correct (NTP); delivery times are evaluated in Asia/Kolkata by PostgreSQL.
 
-**When something fails**: open *Reports → Monthly e-mail* (owner). `Failed` rows show the error; fix the cause (address, provider settings) and press **Retry**. An *interrupted* delivery may already have reached the recipient — ask before retrying. A month that never ran (e.g. the server was off for two months) can be sent with **Send a month now**.
+**When something fails**: open *Reports → Send report* (owner). `Failed` rows show the error; fix the cause (address, provider settings) and press **Retry**. An *interrupted* delivery may already have reached the recipient — ask before retrying. A month that never ran (e.g. the server was off for two months) can be sent with **Send a month now**.
 
 | Data | Retention | Rule |
 |---|---|---|

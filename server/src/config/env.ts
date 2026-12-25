@@ -66,6 +66,19 @@ export interface AppConfig extends DatabaseConfig {
     from: string;
     outboxDirectory: string;
   };
+  /** Outgoing WhatsApp messages (monthly reports). See docs/whatsapp-reports.md. */
+  whatsapp:
+    | { provider: 'none' }
+    | { provider: 'outbox'; outboxDirectory: string }
+    | {
+        /** Meta's official WhatsApp Business Cloud API. */
+        provider: 'meta';
+        phoneNumberId: string;
+        accessToken: string;
+        templateName: string;
+        templateLanguage: string;
+        apiVersion: string;
+      };
   /** In-process scheduler for monthly reports (state lives in PostgreSQL). */
   reportScheduler: { enabled: boolean; intervalMs: number };
   cookie: {
@@ -136,6 +149,12 @@ const appSchema = z.object({
   EMAIL_PROVIDER: z.enum(['none', 'outbox'], 'use "none" or "outbox" (no other provider is implemented yet)').optional(),
   EMAIL_FROM: z.string().trim().max(200).optional(),
   EMAIL_OUTBOX_DIR: z.string().trim().optional(),
+  WHATSAPP_PROVIDER: z.enum(['none', 'outbox', 'meta'], 'use "none", "outbox" or "meta"').optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().trim().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().trim().optional(),
+  WHATSAPP_TEMPLATE_NAME: z.string().trim().regex(/^[a-z0-9_]{1,512}$/, 'use lowercase letters, digits and underscores').default('monthly_shop_report'),
+  WHATSAPP_TEMPLATE_LANGUAGE: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'use a code such as "en" or "en_US"').default('en'),
+  WHATSAPP_API_VERSION: z.string().trim().regex(/^v\d{1,3}\.\d$/, 'use a version such as "v27.0"').default('v27.0'),
   REPORT_SCHEDULER_ENABLED: booleanString.optional(),
   REPORT_SCHEDULER_INTERVAL_SECONDS: z.coerce.number().int().min(15).max(3600).default(60),
 });
@@ -302,6 +321,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const outboxDir = data.EMAIL_OUTBOX_DIR || join(REPO_ROOT, 'storage', data.NODE_ENV === 'test' ? 'email-outbox-test' : 'email-outbox');
   if (!isAbsolute(outboxDir)) issues.push('EMAIL_OUTBOX_DIR: must be an absolute path');
 
+  const whatsappProvider = data.WHATSAPP_PROVIDER ?? (data.NODE_ENV === 'production' ? 'none' : 'outbox');
+  let whatsapp: AppConfig['whatsapp'] = { provider: 'none' };
+  if (whatsappProvider === 'outbox') {
+    if (data.NODE_ENV === 'production') issues.push('WHATSAPP_PROVIDER: "outbox" only writes files locally and is not allowed in production; use "none" or "meta"');
+    whatsapp = { provider: 'outbox', outboxDirectory: outboxDir };
+  } else if (whatsappProvider === 'meta') {
+    const phoneNumberId = data.WHATSAPP_PHONE_NUMBER_ID ?? '';
+    const accessToken = data.WHATSAPP_ACCESS_TOKEN ?? '';
+    if (!/^\d{5,30}$/.test(phoneNumberId)) {
+      issues.push('WHATSAPP_PHONE_NUMBER_ID: required with WHATSAPP_PROVIDER=meta (the digits-only "Phone number ID" from Meta, not the phone number)');
+    }
+    if (accessToken.length < 20 || /\s/.test(accessToken) || PLACEHOLDER_PATTERN.test(accessToken)) {
+      issues.push('WHATSAPP_ACCESS_TOKEN: required with WHATSAPP_PROVIDER=meta (a system user token from Meta)');
+    }
+    whatsapp = {
+      provider: 'meta',
+      phoneNumberId,
+      accessToken,
+      templateName: data.WHATSAPP_TEMPLATE_NAME,
+      templateLanguage: data.WHATSAPP_TEMPLATE_LANGUAGE,
+      apiVersion: data.WHATSAPP_API_VERSION,
+    };
+  }
+
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -320,6 +363,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     documentStorage: documentStorage!,
     shopName: data.SHOP_NAME,
     email: { provider: emailProvider, from: emailFrom, outboxDirectory: outboxDir },
+    whatsapp,
     reportScheduler: {
       enabled: data.REPORT_SCHEDULER_ENABLED ?? data.NODE_ENV !== 'test',
       intervalMs: data.REPORT_SCHEDULER_INTERVAL_SECONDS * 1000,

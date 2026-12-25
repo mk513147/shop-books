@@ -123,10 +123,10 @@ function FilterForm({ formId, initial, onApply }: { formId: string; initial: Fil
         </Select>
       </Field>
       <Field id="f-min" label="Min amount (₹)">
-        <Input id="f-min" inputMode="decimal" value={f.minAmount} onChange={set('minAmount')} />
+        <Input id="f-min" money value={f.minAmount} onChange={set('minAmount')} />
       </Field>
       <Field id="f-max" label="Max amount (₹)">
-        <Input id="f-max" inputMode="decimal" value={f.maxAmount} onChange={set('maxAmount')} />
+        <Input id="f-max" money value={f.maxAmount} onChange={set('maxAmount')} />
       </Field>
       <Field id="f-status" label="Status" className="sm:col-span-2">
         <Select id="f-status" value={f.status} onChange={set('status')}>

@@ -25,7 +25,7 @@ export function MoneyInput({
       </span>
       <Input
         ref={ref}
-        inputMode="decimal"
+        money
         autoComplete="off"
         placeholder="0.00"
         className={cn('figure', large ? 'h-14 pl-9 text-2xl font-semibold md:h-14 md:text-2xl' : 'pl-7', className)}

@@ -16,7 +16,7 @@ export const REPORT_TABS = [
 /** Report navigation: a horizontally scrollable row of underlined tabs on phones (inside its own container only). */
 export function ReportTabs() {
   const { user } = useAuth();
-  const tabs = [...REPORT_TABS, ...(user?.role === 'owner' ? [{ to: '/reports/email', label: 'Monthly e-mail' }] : [])];
+  const tabs = [...REPORT_TABS, ...(user?.role === 'owner' ? [{ to: '/reports/email', label: 'Send report' }] : [])];
   return (
     <nav aria-label="Reports" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
       <ul className="flex w-max min-w-full gap-5 border-b md:gap-6">

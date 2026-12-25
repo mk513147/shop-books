@@ -345,6 +345,10 @@ Additive; existing rows unchanged except the audit entity/action CHECK lists (va
 
 `financial_audit_events`: entities `report_settings` (fixed id `00000000-0000-0000-0000-000000000001`), `report_recipient`, `report_job`, `report_delivery`; action `retry`.
 
+### `0022_whatsapp_report_recipients`
+
+Additive; no row is changed. `report_recipients.phone` and `report_deliveries.recipient_phone` (international form); the e-mail columns become nullable and exactly one of the two must be set. One active recipient per number, one delivery per number per month. `guard_report_delivery_update()` also fixes the phone number. Apply it before deploying the server version that uses it.
+
 ## Creating the owner account
 
 After migrating, create the single owner once (interactive; the password is not echoed):

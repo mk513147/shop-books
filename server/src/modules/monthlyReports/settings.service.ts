@@ -115,7 +115,10 @@ export async function updateSettings(
 
 export interface Recipient {
   id: string;
-  email: string;
+  /** Exactly one of the two is set: the report goes by e-mail or by WhatsApp. */
+  email: string | null;
+  /** WhatsApp number with country code, e.g. +919876543210. */
+  phone: string | null;
   name: string | null;
   isActive: boolean;
   version: number;
@@ -125,7 +128,8 @@ export interface Recipient {
 
 interface RecipientRow {
   id: string;
-  email: string;
+  email: string | null;
+  phone: string | null;
   name: string | null;
   is_active: boolean;
   version: number;
@@ -136,6 +140,7 @@ interface RecipientRow {
 const toRecipient = (r: RecipientRow): Recipient => ({
   id: r.id,
   email: r.email,
+  phone: r.phone,
   name: r.name,
   isActive: r.is_active,
   version: r.version,
@@ -143,29 +148,29 @@ const toRecipient = (r: RecipientRow): Recipient => ({
   updatedAt: r.updated_at.toISOString(),
 });
 
-const recipientSnap = (r: { email: string; name: string | null; is_active: boolean }): AuditSnapshot => ({
-  email: r.email,
+const recipientSnap = (r: { email: string | null; phone: string | null; name: string | null; is_active: boolean }): AuditSnapshot => ({
+  ...(r.email === null ? { phone: r.phone } : { email: r.email }),
   name: r.name,
   isActive: r.is_active,
 });
 
 const taken = (err: unknown) => {
   const e = err as { code?: string; constraint?: string };
-  return e.code === '23505' && e.constraint === 'report_recipients_active_email_unique';
+  return e.code === '23505' && (e.constraint === 'report_recipients_active_email_unique' || e.constraint === 'report_recipients_active_phone_unique');
 };
-const TAKEN = () => new AppError(409, 'RECIPIENT_EXISTS', 'This e-mail address is already an active recipient.');
+const TAKEN = () => new AppError(409, 'RECIPIENT_EXISTS', 'This address or number is already an active recipient.');
 
 export async function listRecipients(db: Queryable): Promise<Recipient[]> {
-  return (await db.query<RecipientRow>(`SELECT * FROM report_recipients ORDER BY is_active DESC, lower(email::text)`)).rows.map(toRecipient);
+  return (await db.query<RecipientRow>(`SELECT * FROM report_recipients ORDER BY is_active DESC, lower(email::text), phone`)).rows.map(toRecipient);
 }
 
-export async function addRecipient(db: Database, input: { email: string; name: string | null }, actor: Actor): Promise<Recipient> {
+export async function addRecipient(db: Database, input: { email: string | null; phone: string | null; name: string | null }, actor: Actor): Promise<Recipient> {
   try {
     return await withSessionTransaction(db, actor.sessionId, async (client) => {
       const row = (
         await client.query<RecipientRow>(
-          `INSERT INTO report_recipients (email, name, created_by, updated_by) VALUES ($1, $2, $3, $3) RETURNING *`,
-          [input.email, input.name, actor.userId],
+          `INSERT INTO report_recipients (email, phone, name, created_by, updated_by) VALUES ($1, $2, $3, $4, $4) RETURNING *`,
+          [input.email, input.phone, input.name, actor.userId],
         )
       ).rows[0]!;
       await recordFinancialAudit(client, {
@@ -187,7 +192,7 @@ export async function addRecipient(db: Database, input: { email: string; name: s
 export async function updateRecipient(
   db: Database,
   id: string,
-  changes: { email?: string; name?: string | null; isActive?: boolean },
+  changes: { email?: string; phone?: string; name?: string | null; isActive?: boolean },
   expectedVersion: number,
   actor: Actor,
 ): Promise<Recipient> {
@@ -198,17 +203,22 @@ export async function updateRecipient(
       if (before.version !== expectedVersion) {
         throw new AppError(409, 'VERSION_CONFLICT', 'This recipient was changed by someone else. Reload and try again.');
       }
+      // A recipient stays an e-mail or a WhatsApp recipient; to switch, remove it and add the other.
+      if ((changes.email !== undefined && before.email === null) || (changes.phone !== undefined && before.phone === null)) {
+        throw new AppError(400, 'RECIPIENT_CHANNEL', 'An e-mail recipient cannot become a WhatsApp recipient or the reverse. Add a new one instead.');
+      }
       const next = {
         email: changes.email ?? before.email,
+        phone: changes.phone ?? before.phone,
         name: changes.name === undefined ? before.name : changes.name,
         is_active: changes.isActive ?? before.is_active,
       };
       if (JSON.stringify(recipientSnap(before)) === JSON.stringify(recipientSnap(next))) return toRecipient(before);
       const after = (
         await client.query<RecipientRow>(
-          `UPDATE report_recipients SET email = $2, name = $3, is_active = $4, updated_by = $5, version = version + 1
+          `UPDATE report_recipients SET email = $2, phone = $3, name = $4, is_active = $5, updated_by = $6, version = version + 1
             WHERE id = $1 RETURNING *`,
-          [id, next.email, next.name, next.is_active, actor.userId],
+          [id, next.email, next.phone, next.name, next.is_active, actor.userId],
         )
       ).rows[0]!;
       await recordFinancialAudit(client, {

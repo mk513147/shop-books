@@ -9,8 +9,8 @@ const CARDS: { to: string; icon: LucideIcon; title: string; text: string; owner?
   { to: '/reports/suppliers', icon: Truck, title: 'Supplier report', text: 'Payable, payments and unallocated amounts per supplier' },
   { to: '/reports/customers', icon: Users, title: 'Customer reports', text: 'Customer dues and customer advances, kept separate' },
   { to: '/reports/transactions', icon: ListOrdered, title: 'Transaction history', text: 'Every expense, payment and customer entry' },
-  { to: '/reports/monthly', icon: CalendarDays, title: 'Monthly summary', text: 'One month at a glance; the same as the monthly e-mail' },
-  { to: '/reports/email', icon: Mail, title: 'Monthly e-mail', text: 'Recipients, schedule and delivery history', owner: true },
+  { to: '/reports/monthly', icon: CalendarDays, title: 'Monthly summary', text: 'One month at a glance; share it on WhatsApp' },
+  { to: '/reports/email', icon: Mail, title: 'Send report', text: 'Monthly report by e-mail or WhatsApp: recipients, schedule and delivery history', owner: true },
 ];
 
 export function ReportsHomePage() {

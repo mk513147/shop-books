@@ -9,6 +9,18 @@ const DECIMAL = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
 export const MONEY_INPUT = /^(0|[1-9]\d{0,11})(\.\d{1,2})?$/;
 
 /**
+ * What an amount field keeps of typed or pasted text: digits and one decimal point with at most two
+ * decimals. Letters, spaces, commas and the currency sign are dropped ("₹1,250.50" -> "1250.50"), and
+ * ".5" becomes "0.5" (never "5"). The form's own validation still decides whether the amount is valid.
+ */
+export function cleanAmountText(text: string): string {
+  const kept = text.replace(/^\s*(?:₹|rs\.?|inr)/i, '').replace(/[^\d.]/g, '');
+  const dot = kept.indexOf('.');
+  if (dot === -1) return kept;
+  return `${kept.slice(0, dot) || '0'}.${kept.slice(dot + 1).replaceAll('.', '').slice(0, 2)}`;
+}
+
+/**
  * Exact comparison helper for form validation only: "1250.5" -> 125050n (paise, BigInt).
  * Never use Number() for money.
  */

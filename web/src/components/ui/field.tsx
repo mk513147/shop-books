@@ -20,6 +20,7 @@ export function Field({
   error,
   hint,
   className,
+  labelClassName,
   children,
 }: {
   id: string;
@@ -27,11 +28,12 @@ export function Field({
   error?: string | undefined;
   hint?: ReactNode;
   className?: string;
+  labelClassName?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={labelClassName}>{label}</Label>
       {children}
       {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}

@@ -14,6 +14,7 @@ import { createApp } from '../src/app.js';
 import { runMigrations } from '../src/database/migrator.js';
 import { hashPassword } from '../src/modules/auth/password.js';
 import { DisabledEmailSender, EmailSendError, OutboxEmailSender, RecordingEmailSender, type EmailSender } from '../src/modules/email/email.js';
+import { MetaWhatsAppSender, RecordingWhatsAppSender, type WhatsAppSender } from '../src/modules/whatsapp/whatsapp.js';
 import { ReportScheduler } from '../src/modules/monthlyReports/scheduler.js';
 import { monthRange } from '../src/modules/reports/period.js';
 import { todayInReportingZone } from '../src/utils/dates.js';
@@ -24,7 +25,8 @@ const pool = await connectTestDatabase();
 describe.skipIf(!pool)('monthly e-mail reports (critical paths)', () => {
   const db = pool!;
   const recording = new RecordingEmailSender();
-  const app = createApp({ config: testConfig(), db, logger: silentLogger, emailSender: recording });
+  const whatsapp = new RecordingWhatsAppSender();
+  const app = createApp({ config: testConfig(), db, logger: silentLogger, emailSender: recording, whatsappSender: whatsapp });
   type Session = { agent: ReturnType<typeof request.agent>; csrf: string };
   let owner: Session;
   let manager: Session;
@@ -36,8 +38,8 @@ describe.skipIf(!pool)('monthly e-mail reports (critical paths)', () => {
   const beforeTime = at(`${first}T02:29:00Z`);
   const afterTime = at(`${first}T02:31:00Z`);
   const previousMonth = monthRange(ty, tm - 1).from.slice(0, 7);
-  const scheduler = (sender: EmailSender, now: () => Date) =>
-    new ReportScheduler({ db, sender, shopName: 'Test Shop', from: 'Test Shop <reports@example.test>', now });
+  const scheduler = (sender: EmailSender, now: () => Date, whatsappSender: WhatsAppSender = whatsapp) =>
+    new ReportScheduler({ db, sender, whatsappSender, shopName: 'Test Shop', from: 'Test Shop <reports@example.test>', now });
 
   async function signIn(email: string): Promise<Session> {
     const agent = request.agent(app);
@@ -51,6 +53,7 @@ describe.skipIf(!pool)('monthly e-mail reports (critical paths)', () => {
   const resetJobs = async () => {
     await db.query('TRUNCATE report_delivery_attempts, report_deliveries, report_jobs');
     recording.sent.length = 0;
+    whatsapp.sent.length = 0;
     recording.failWith = [];
   };
 
@@ -263,6 +266,56 @@ describe.skipIf(!pool)('monthly e-mail reports (critical paths)', () => {
       const now = (await owner.agent.get('/api/v1/monthly-reports/recipients')).body.recipients as { id: string; version: number }[];
       await send(owner, 'patch', `/monthly-reports/recipients/${accountant.id}`, { isActive: true, version: now.find((r) => r.id === accountant.id)!.version });
       await send(owner, 'patch', `/monthly-reports/recipients/${ownerR.id}`, { email: 'owner@example.com', version: now.find((r) => r.id === ownerR.id)!.version });
+    });
+
+    it('also sends to WhatsApp numbers: normalised, duplicate-safe, once, independent of e-mail, honest about errors', async () => {
+      const bad = ['12345', '5876543210', '+91 12345 67890', 'abc'];
+      for (const phone of bad) expect((await send(owner, 'post', '/monthly-reports/recipients', { phone })).status).toBe(400);
+      expect((await send(owner, 'post', '/monthly-reports/recipients', { phone: '9876543210', email: 'a@example.com' })).status).toBe(400);
+      expect((await send(owner, 'post', '/monthly-reports/recipients', { name: 'Nobody' })).status).toBe(400);
+      expect((await send(manager, 'post', '/monthly-reports/recipients', { phone: '9876543210' })).status).toBe(403);
+
+      const added = await send(owner, 'post', '/monthly-reports/recipients', { phone: '98765 43210', name: 'Owner phone' });
+      expect(added.status).toBe(201);
+      const recipient = added.body.recipient as { id: string; version: number };
+      expect(recipient).toMatchObject({ phone: '+919876543210', email: null });
+      expect((await send(owner, 'post', '/monthly-reports/recipients', { phone: '+91-98765-43210' })).body.error.code).toBe('RECIPIENT_EXISTS');
+      expect((await send(owner, 'patch', `/monthly-reports/recipients/${recipient.id}`, { email: 'x@example.com', version: 1 })).body.error.code).toBe('RECIPIENT_CHANNEL');
+
+      const due = await scheduler(recording, afterTime).tick();
+      expect(due.processed.map((p) => p.status)).toEqual(['sent', 'sent', 'sent']);
+      expect(recording.sent.map((m) => m.to).sort()).toEqual(['accountant@example.com', 'owner@example.com']);
+      expect(whatsapp.sent).toHaveLength(1);
+      expect(whatsapp.sent[0]).toMatchObject({ to: '+919876543210' });
+      const values = whatsapp.sent[0]!.parameters;
+      expect(values).toHaveLength(9);
+      expect(values[0]).toBe('Test Shop');
+      expect(values[2]).toBe('₹1,234.50');
+      expect(values.slice(7)).toEqual(['₹5,000.00', '₹2,000.00']); // dues and advances, never netted
+      expect((await scheduler(recording, afterTime).tick()).processed).toEqual([]);
+      expect(whatsapp.sent).toHaveLength(1);
+      const history = (await owner.agent.get('/api/v1/monthly-reports/deliveries')).body.items as { recipientPhone: string | null; recipientEmail: string | null }[];
+      expect(history.find((d) => d.recipientPhone)).toMatchObject({ recipientPhone: '+919876543210', recipientEmail: null, status: 'sent', provider: 'whatsapp-test' });
+      await expect(db.query(`UPDATE report_deliveries SET recipient_phone = '+919999999999' WHERE recipient_phone IS NOT NULL`)).rejects.toThrow(/fixed/);
+
+      // A WhatsApp failure is recorded on its own row; the e-mails still go out. It can be retried.
+      await resetJobs();
+      const refusing = new MetaWhatsAppSender(
+        { provider: 'meta', phoneNumberId: '12345', accessToken: 'secret-token-value-123', templateName: 't', templateLanguage: 'en', apiVersion: 'v27.0' },
+        (async () => new Response(JSON.stringify({ error: { message: 'Token expired', code: 190 } }), { status: 401 })) as typeof fetch,
+      );
+      await scheduler(recording, afterTime, refusing).tick();
+      const failed = (await deliveries()).filter((d) => d.status === 'failed');
+      expect(failed).toHaveLength(1);
+      expect(failed[0]).toMatchObject({ recipient_phone: '+919876543210', provider: 'whatsapp' });
+      expect(failed[0].last_error).toMatch(/expired or was revoked/);
+      expect(failed[0].last_error).not.toContain('secret-token');
+      expect(recording.sent).toHaveLength(2);
+      expect((await send(owner, 'post', `/monthly-reports/deliveries/${failed[0].id}/retry`, {})).body.delivery.status).toBe('retry_scheduled');
+      // Removed before the retry runs: nothing goes to that number.
+      expect((await send(owner, 'patch', `/monthly-reports/recipients/${recipient.id}`, { isActive: false, version: recipient.version })).status).toBe(200);
+      await scheduler(recording, () => new Date(Date.now() + 5000)).tick();
+      expect(whatsapp.sent).toHaveLength(0);
     });
 
     it('preview renders the same e-mail for the owner', async () => {

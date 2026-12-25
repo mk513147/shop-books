@@ -17,6 +17,7 @@ const COLLAPSED_COUNT = 12;
 interface MultiSelectProps {
   /** Visible group label. */
   label: string;
+  labelClassName?: string;
   /** Singular noun for messages ("category", "brand"). */
   noun: string;
   /** Every option that may be shown: active ones, plus selected ones that are archived. */
@@ -50,6 +51,7 @@ const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
  */
 export function MultiSelect({
   label,
+  labelClassName,
   noun,
   options,
   selected,
@@ -121,7 +123,7 @@ export function MultiSelect({
 
   return (
     <fieldset className="space-y-2" aria-describedby={error ? `${id}-error` : undefined} data-testid={testId}>
-      <legend className="text-sm font-medium">{label}</legend>
+      <legend className={cn('text-sm font-medium', labelClassName)}>{label}</legend>
       {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
 
       <ul className="flex min-h-9 flex-wrap gap-2" aria-label={`Selected ${noun === 'category' ? 'categories' : `${noun}s`}`}>

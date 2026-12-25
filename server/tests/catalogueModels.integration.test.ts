@@ -388,7 +388,7 @@ describe.skipIf(!pool)('migrations 0018–0020 on an existing 0017 database', ()
     const before = await snapshot();
 
     const result = await runMigrations(schemaPool, MIGRATIONS_DIR);
-    expect(result.applied.map((m) => m.slice(0, 4))).toEqual(['0018', '0019', '0020', '0021']);
+    expect(result.applied.map((m) => m.slice(0, 4))).toEqual(['0018', '0019', '0020', '0021', '0022']);
     expect(await snapshot()).toEqual(before);
 
     expect((await q(`SELECT label, display_name FROM suppliers WHERE id = $1`, [supplier])).rows[0]).toEqual({ label: null, display_name: 'Sharma Traders' });

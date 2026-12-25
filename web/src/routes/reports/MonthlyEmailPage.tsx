@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Eye, Mail, RotateCcw, Send, Trash2, UserPlus } from 'lucide-react';
+import { AlertTriangle, Eye, Mail, MessageCircle, RotateCcw, Send, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Page, PageHeader } from '@/components/layout/PageHeader';
 import { ErrorState, errorMessage, LoadingState } from '@/components/states';
@@ -11,6 +11,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Pager, ReportTabs } from '@/features/reports/ReportTabs';
+import { WhatsAppShareButton } from '@/features/reports/WhatsAppShareButton';
 import { apiRequest } from '@/lib/api-client';
 import { formatDateTime, todayInKolkata } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -31,9 +32,13 @@ interface EmailInfo {
   from: string;
   schedulerEnabled: boolean;
 }
+/** Missing while the server is still an older version without WhatsApp. */
+type WhatsAppInfo = { provider: string; deliversForReal: boolean } | undefined;
 interface Recipient {
   id: string;
-  email: string;
+  /** Either an e-mail address or a WhatsApp number. */
+  email: string | null;
+  phone?: string | null;
   name: string | null;
   isActive: boolean;
   version: number;
@@ -44,7 +49,8 @@ interface Delivery {
   period: string;
   periodLabel: string;
   trigger: 'schedule' | 'manual';
-  recipientEmail: string;
+  recipientEmail: string | null;
+  recipientPhone?: string | null;
   scheduledFor: string;
   status: Status;
   attemptCount: number;
@@ -66,6 +72,9 @@ const STATUS: Record<Status, { label: string; tone: 'neutral' | 'accent' | 'dang
 };
 
 const BASE = '/monthly-reports';
+
+const addressOf = (r: Recipient) => r.email ?? r.phone ?? '';
+const sentTo = (d: Delivery) => d.recipientEmail ?? d.recipientPhone ?? '';
 
 function useInvalidate() {
   const qc = useQueryClient();
@@ -113,7 +122,7 @@ function SettingsCard({ settings, email }: { settings: Settings; email: EmailInf
     <Card>
       <CardHeader className="pb-2">
         <CardTitle>Schedule</CardTitle>
-        <p className="text-xs text-muted-foreground">The previous month's summary is e-mailed on this day and time (India Standard Time).</p>
+        <p className="text-xs text-muted-foreground">The previous month's summary is sent on this day and time (India Standard Time).</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-surface-muted/60 p-3.5 transition-colors hover:bg-surface-muted">
@@ -139,7 +148,7 @@ function SettingsCard({ settings, email }: { settings: Settings; email: EmailInf
         </div>
         <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
           <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={draft.includeExcel} onChange={(e) => setDraft({ ...draft, includeExcel: e.target.checked })} />
-          Attach the Excel workbook
+          Attach the Excel workbook (e-mail only)
         </label>
         {settings.nextRunAt && settings.enabled && <p className="text-xs text-muted-foreground">Next run: {formatDateTime(settings.nextRunAt)} IST</p>}
         {save.isError && <p role="alert" className="callout callout-danger">{errorMessage(save.error)}</p>}
@@ -149,18 +158,19 @@ function SettingsCard({ settings, email }: { settings: Settings; email: EmailInf
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
         </div>
-        {!email.deliversForReal && draft.enabled && <p className="text-xs text-warning">Reports will not reach anyone until a real e-mail provider is configured.</p>}
+        {!email.deliversForReal && draft.enabled && <p className="text-xs text-warning">Reports will not reach anyone by e-mail until a real e-mail provider is configured.</p>}
       </CardContent>
     </Card>
   );
 }
 
-function RecipientsCard({ recipients }: { recipients: Recipient[] }) {
+function RecipientsCard({ recipients, whatsapp }: { recipients: Recipient[]; whatsapp: WhatsAppInfo }) {
   const invalidate = useInvalidate();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [channel, setChannel] = useState<'email' | 'phone'>('email');
   const add = useMutation({
-    mutationFn: () => apiRequest(`${BASE}/recipients`, { method: 'POST', json: { email, name: name || null } }),
+    mutationFn: () => apiRequest(`${BASE}/recipients`, { method: 'POST', json: { [channel]: email, name: name || null } }),
     onSuccess: () => {
       setEmail('');
       setName('');
@@ -177,7 +187,7 @@ function RecipientsCard({ recipients }: { recipients: Recipient[] }) {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle>Recipients</CardTitle>
-        <p className="text-xs text-muted-foreground">Each active address receives its own copy. Removing an address keeps its delivery history.</p>
+        <p className="text-xs text-muted-foreground">Each active address or number receives its own copy. Removing one keeps its delivery history.</p>
       </CardHeader>
       <CardContent className="space-y-4">
         {active.length === 0 && <p className="text-sm text-muted-foreground">No recipients yet.</p>}
@@ -185,23 +195,60 @@ function RecipientsCard({ recipients }: { recipients: Recipient[] }) {
           {active.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-2 py-2.5">
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{r.email}</span>
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  {r.phone ? <MessageCircle className="size-4 shrink-0 text-success" aria-label="WhatsApp" /> : <Mail className="size-4 shrink-0 text-muted-foreground" aria-label="E-mail" />}
+                  <span className="truncate">{addressOf(r)}</span>
+                </span>
                 {r.name && <span className="block text-xs text-muted-foreground">{r.name}</span>}
               </span>
-              <Button size="icon" variant="ghost" aria-label={`Remove ${r.email}`} disabled={toggle.isPending} onClick={() => toggle.mutate(r)}>
+              <Button size="icon" variant="ghost" aria-label={`Remove ${addressOf(r)}`} disabled={toggle.isPending} onClick={() => toggle.mutate(r)}>
                 <Trash2 aria-hidden="true" />
               </Button>
             </li>
           ))}
         </ul>
+        {whatsapp && (
+          <div role="radiogroup" aria-label="Send by" className="grid grid-cols-2 gap-1 rounded-xl bg-surface-muted p-1 sm:w-64">
+            {(['email', 'phone'] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={channel === c}
+                onClick={() => {
+                  setChannel(c);
+                  setEmail('');
+                  add.reset();
+                }}
+                className={cn(
+                  'min-h-10 rounded-lg px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  channel === c ? 'bg-segment font-semibold text-foreground ring-2 ring-primary' : 'font-medium text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {c === 'email' ? 'E-mail' : 'WhatsApp'}
+              </button>
+            ))}
+          </div>
+        )}
+        {whatsapp && !whatsapp.deliversForReal && (channel === 'phone' || active.some((r) => r.phone)) && (
+          <p role="status" className="callout callout-warning">
+            {whatsapp.provider === 'outbox'
+              ? 'Development outbox: WhatsApp messages are written to a folder on the server and marked "Simulated". Nothing is sent.'
+              : 'Automatic WhatsApp sending is not set up on the server yet, so deliveries to numbers will fail. Until then use “Share on WhatsApp” below.'}
+          </p>
+        )}
         <form
-          className="grid gap-2 sm:grid-cols-[1fr_10rem_auto]"
+          className="grid gap-2 sm:grid-cols-[1fr_auto]"
           onSubmit={(e) => {
             e.preventDefault();
             if (email.trim()) add.mutate();
           }}
         >
-          <Input type="email" inputMode="email" aria-label="E-mail address" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          {channel === 'email' ? (
+            <Input type="email" inputMode="email" className="sm:col-span-2" aria-label="E-mail address" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          ) : (
+            <Input type="tel" inputMode="tel" className="sm:col-span-2" aria-label="WhatsApp number" placeholder="98765 43210" value={email} onChange={(e) => setEmail(e.target.value)} />
+          )}
           <Input aria-label="Name (optional)" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
           <Button type="submit" loading={add.isPending} disabled={!email.trim()}>
             <UserPlus aria-hidden="true" /> Add
@@ -214,7 +261,7 @@ function RecipientsCard({ recipients }: { recipients: Recipient[] }) {
             <ul className="mt-2 divide-y rounded-lg border bg-surface-muted/50 px-3">
               {inactive.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-2 py-1.5">
-                  <span className="truncate text-muted-foreground">{r.email}</span>
+                  <span className="truncate text-muted-foreground">{addressOf(r)}</span>
                   <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(r)}>
                     Restore
                   </Button>
@@ -251,7 +298,7 @@ function SendNowCard() {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle>Send a month now</CardTitle>
-        <p className="text-xs text-muted-foreground">For a completed month that has not been sent yet. Each month is sent at most once per recipient.</p>
+        <p className="text-xs text-muted-foreground">For a completed month that has not been sent yet. Each month is sent at most once per recipient. “Share on WhatsApp” works any time: you send that message yourself.</p>
       </CardHeader>
       <CardContent className="space-y-3">
         <Input type="month" aria-label="Month" className="w-full sm:w-52" max={previousMonth()} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
@@ -262,6 +309,7 @@ function SendNowCard() {
           <Button size="sm" loading={run.isPending} onClick={() => run.mutate()}>
             <Send aria-hidden="true" /> {run.isPending ? 'Queuing…' : 'Send to recipients'}
           </Button>
+          <WhatsAppShareButton year={y} month={m} />
         </div>
         {run.isSuccess && <p role="status" className="callout callout-success">Queued for {run.data.deliveries} recipient(s). Progress appears in the history below.</p>}
         {(run.isError || show.isError) && <p role="alert" className="callout callout-danger">{errorMessage(run.error ?? show.error)}</p>}
@@ -298,7 +346,7 @@ function HistoryCard() {
       <CardHeader className="pb-2">
         <CardTitle>Delivery history</CardTitle>
         <p className="text-xs text-muted-foreground">
-          "Accepted by provider" means the e-mail service accepted the message; it does not guarantee it reached the inbox.
+          "Accepted by provider" means the e-mail or WhatsApp service accepted the message; it does not guarantee it arrived.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -321,9 +369,13 @@ function HistoryCard() {
             <li key={d.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
               <div className="min-w-0 flex-1 basis-56 space-y-0.5">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  {d.recipientPhone ? (
+                    <MessageCircle className="size-4 shrink-0 text-success" aria-label="WhatsApp" />
+                  ) : (
+                    <Mail className="size-4 shrink-0 text-muted-foreground" aria-label="E-mail" />
+                  )}
                   {d.periodLabel}
-                  <span className="truncate font-normal text-muted-foreground">→ {d.recipientEmail}</span>
+                  <span className="truncate font-normal text-muted-foreground">→ {sentTo(d)}</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {d.trigger === 'manual' ? 'Sent manually' : `Scheduled ${formatDateTime(d.scheduledFor)}`} · {d.attemptCount} attempt(s)
@@ -364,8 +416,8 @@ function HistoryCard() {
       >
         <p className={cn('text-sm', uncertain && 'text-warning')}>
           {uncertain
-            ? 'The previous attempt was interrupted, so the e-mail may already have been delivered. Retry only if the recipient confirms they did not receive it.'
-            : `The ${confirm?.periodLabel} report will be sent to ${confirm?.recipientEmail} again shortly.`}
+            ? 'The previous attempt was interrupted, so the report may already have been delivered. Retry only if the recipient confirms they did not receive it.'
+            : `The ${confirm?.periodLabel} report will be sent to ${confirm ? sentTo(confirm) : ''} again shortly.`}
         </p>
         {retry.isError && <p role="alert" className="callout callout-danger mt-3">{errorMessage(retry.error)}</p>}
       </Dialog>
@@ -373,11 +425,11 @@ function HistoryCard() {
   );
 }
 
-/** Owner-only: monthly e-mail report settings, recipients, manual send and delivery history. */
+/** Owner-only: monthly report (e-mail and WhatsApp) settings, recipients, manual send and delivery history. */
 export function MonthlyEmailPage() {
   const settings = useQuery({
     queryKey: ['monthly-reports', 'settings'],
-    queryFn: ({ signal }) => apiRequest<{ settings: Settings; email: EmailInfo }>(`${BASE}/settings`, { signal }),
+    queryFn: ({ signal }) => apiRequest<{ settings: Settings; email: EmailInfo; whatsapp?: WhatsAppInfo }>(`${BASE}/settings`, { signal }),
   });
   const recipients = useQuery({
     queryKey: ['monthly-reports', 'recipients'],
@@ -385,14 +437,14 @@ export function MonthlyEmailPage() {
   });
   return (
     <Page>
-      <PageHeader title="Monthly e-mail report" description="The previous month's financial summary, e-mailed automatically by the server." />
+      <PageHeader title="Send monthly report" description="The previous month's financial summary, sent automatically by e-mail or WhatsApp." />
       <ReportTabs />
       {(settings.isPending || recipients.isPending) && <LoadingState skeleton="cards" />}
       {settings.isError && <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />}
       {settings.data && <ProviderBanner email={settings.data.email} />}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         {settings.data && <SettingsCard settings={settings.data.settings} email={settings.data.email} />}
-        {recipients.data && <RecipientsCard recipients={recipients.data} />}
+        {recipients.data && <RecipientsCard recipients={recipients.data} whatsapp={settings.data?.whatsapp} />}
       </div>
       <SendNowCard />
       <HistoryCard />

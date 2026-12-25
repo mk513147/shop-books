@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import type { AppConfig } from '../../config/env.js';
+import { SendError } from '../messaging/sendError.js';
 
 /**
  * Provider-independent outgoing e-mail. Business code depends only on EmailSender.
@@ -39,13 +40,9 @@ export interface SendResult {
   simulated: boolean;
 }
 
-export class EmailSendError extends Error {
-  constructor(
-    message: string,
-    /** true for temporary problems (network, rate limit, provider 5xx); false for permanent ones. */
-    public readonly retryable: boolean,
-  ) {
-    super(message);
+export class EmailSendError extends SendError {
+  constructor(message: string, retryable: boolean) {
+    super(message, retryable);
     this.name = 'EmailSendError';
   }
 }

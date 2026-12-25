@@ -10,27 +10,10 @@ import { ExportButton } from '@/features/exports/ExportButton';
 import { BarList } from '@/features/reports/charts';
 import { ChangeNote, FigureRow, GeneratedNote, SectionHeading } from '@/features/reports/ReportBits';
 import { ReportTabs } from '@/features/reports/ReportTabs';
-import type { CategoryRow, CustomerActivity, ExpenseTotals } from '@/features/reports/reports-api';
+import type { MonthlySummary } from '@/features/reports/reports-api';
+import { WhatsAppShareButton } from '@/features/reports/WhatsAppShareButton';
 import { apiRequest } from '@/lib/api-client';
 import { todayInKolkata } from '@/lib/dates';
-import type { PaymentMode } from '@/types/api';
-
-export interface MonthlySummary {
-  year: number;
-  month: number;
-  label: string;
-  from: string;
-  to: string;
-  generatedAt: string;
-  expenses: ExpenseTotals & { previous: ExpenseTotals; changePercent: string | null };
-  categories: CategoryRow[];
-  paymentModes: { paymentMode: PaymentMode | null; count: number; amount: string; paidAtPurchase: string }[];
-  supplierActivity: { supplierExpenses: string; supplierExpenseCount: number; payments: string; paymentCount: number };
-  suppliers: { totalPayable: string; suppliersWithPayable: number; totalUnallocated: string; topPayable: { name: string; payable: string }[] };
-  customerActivity: CustomerActivity;
-  customers: { totalDue: string; customersWithDue: number; totalAdvance: string; customersWithAdvance: number };
-  notes: string[];
-}
 
 function previousMonth(): string {
   const [y, m] = todayInKolkata().split('-').map(Number) as [number, number];
@@ -51,7 +34,15 @@ export function MonthlySummaryPage() {
 
   return (
     <Page>
-      <PageHeader title="Monthly summary" actions={<ExportButton report="monthly" params={{ year, month }} />} />
+      <PageHeader
+        title="Monthly summary"
+        actions={
+          <>
+            <WhatsAppShareButton year={year} month={month} className="h-10 md:h-9" />
+            <ExportButton report="monthly" params={{ year, month }} />
+          </>
+        }
+      />
       <ReportTabs />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <label htmlFor="summary-month" className="text-sm font-medium">
